@@ -7,10 +7,12 @@ import { PageSkeleton } from '@/components/page-skeleton';
 import { Button } from '@/components/ui/button';
 
 const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
+const AboutPage = lazy(() => import('@/features/about/AboutPage'));
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'));
 const SignupPage = lazy(() => import('@/features/auth/SignupPage'));
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
 const PlanPage = lazy(() => import('@/features/plan/PlanPage'));
+const DayViewPage = lazy(() => import('@/features/plan/DayViewPage'));
 const DayEditorPage = lazy(() => import('@/features/plan/DayEditorPage'));
 const LibraryPage = lazy(() => import('@/features/exercises/LibraryPage'));
 const WorkoutPage = lazy(() => import('@/features/workout/WorkoutPage'));
@@ -52,6 +54,7 @@ export function AppRoutes() {
         <Routes>
           <Route element={<PublicLayout />}>
             <Route index element={<LandingPage />} />
+            <Route path="about" element={<AboutPage />} />
             <Route element={<PublicOnlyRoute />}>
               <Route path="login" element={<LoginPage />} />
               <Route path="signup" element={<SignupPage />} />
@@ -62,6 +65,7 @@ export function AppRoutes() {
             <Route element={<AppLayout />}>
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="plan" element={<PlanPage />} />
+              <Route path="plan/:day/view" element={<DayViewPage />} />
               <Route path="plan/:day" element={<DayEditorPage />} />
               <Route path="exercises" element={<LibraryPage />} />
               <Route path="workout" element={<WorkoutPage />} />
