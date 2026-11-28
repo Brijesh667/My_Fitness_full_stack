@@ -8,6 +8,8 @@
     --foreground: 40 10% 93%;
     --card: 240 5% 9%;
     --card-foreground: 40 10% 93%;
+    --popover: 240 5% 9%;
+    --popover-foreground: 40 10% 93%;
     --muted: 240 4% 15%;
     --muted-foreground: 240 5% 66%;
     --border: 240 5% 19%;
@@ -32,6 +34,8 @@
     --foreground: 240 10% 9%;
     --card: 0 0% 100%;
     --card-foreground: 240 10% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 9%;
     --muted: 40 14% 94%;
     --muted-foreground: 240 4% 36%;
     --border: 40 10% 87%;
@@ -48,6 +52,31 @@
     --warning: 32 90% 38%;
     --ring: 160 84% 28%;
     color-scheme: light;
+  }
+
+  .marketing-theme,
+  .plan-theme {
+    --background: 240 8% 2.4%;
+    --foreground: 40 33% 94%;
+    --card: 240 6% 5%;
+    --card-foreground: 40 33% 94%;
+    --popover: 240 6% 5%;
+    --popover-foreground: 40 33% 94%;
+    --muted: 240 4% 8%;
+    --muted-foreground: 240 5% 64%;
+    --border: 240 5% 15%;
+    --input: 240 5% 20%;
+    --primary: 356 77% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 4% 9%;
+    --secondary-foreground: 40 33% 94%;
+    --accent: 356 77% 50%;
+    --accent-foreground: 0 0% 100%;
+    --ring: 356 77% 50%;
+    --radius: 1rem;
+    color-scheme: dark;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
   }
 
   * {
@@ -90,6 +119,10 @@
 @layer components {
   .container-page {
     @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+
+  .marketing-container {
+    @apply mx-auto w-full px-5 sm:px-8 lg:px-[6.5%];
   }
 
   .surface {

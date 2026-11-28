@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, apiGet, apiPatch, apiPost } from '@/lib/api';
+import { clearWorkoutAccess } from '@/features/workout/access';
 import type { Profile, User } from '@/lib/types';
 
 export function useMe() {
@@ -17,6 +18,7 @@ export function useSignup() {
     mutationFn: (values: { name: string; email: string; password: string }) =>
       apiPost<{ user: User }>('/auth/signup', values).then((data) => data.user),
     onSuccess: (user) => {
+      clearWorkoutAccess();
       queryClient.setQueryData(['me'], user);
       queryClient.invalidateQueries();
     }
@@ -29,6 +31,7 @@ export function useLogin() {
     mutationFn: (values: { email: string; password: string }) =>
       apiPost<{ user: User }>('/auth/login', values).then((data) => data.user),
     onSuccess: (user) => {
+      clearWorkoutAccess();
       queryClient.setQueryData(['me'], user);
       queryClient.invalidateQueries();
     }
@@ -40,6 +43,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => apiPost<{ loggedOut: boolean }>('/auth/logout'),
     onSettled: () => {
+      clearWorkoutAccess();
       queryClient.setQueryData(['me'], null);
       queryClient.clear();
     }

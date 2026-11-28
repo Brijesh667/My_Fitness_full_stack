@@ -29,7 +29,11 @@ export function MacroBar({
         value={Math.min(100, pct)}
         className="mt-1.5 h-2"
         label={`${label} progress`}
-        barClassName={over ? 'bg-warning' : undefined}
+        barClassName={
+          over
+            ? 'bg-warning'
+            : 'bg-[linear-gradient(90deg,#e11d2e,#ff5a6b)]'
+        }
       />
     </div>
   );

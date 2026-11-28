@@ -19,6 +19,7 @@ import { ErrorState } from '@/components/error-state';
 import { useMe } from '@/features/auth/api';
 import { usePlan } from '@/features/plan/api';
 import { useStartSession, useToday } from '@/features/workout/api';
+import { grantWorkoutAccess } from '@/features/workout/access';
 import {
   MUSCLE_LABELS,
   dayKeyFromDateKey,
@@ -100,7 +101,10 @@ export default function DashboardPage() {
 
   const onStart = () => {
     startSession.mutate(undefined, {
-      onSuccess: () => navigate('/workout'),
+      onSuccess: () => {
+        grantWorkoutAccess();
+        navigate('/workout');
+      },
       onError: (error) => toast.error(getApiError(error).message)
     });
   };
@@ -126,7 +130,7 @@ export default function DashboardPage() {
       <div className="mt-5 grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
         <Card className="relative overflow-hidden border-primary/20 p-5 sm:p-6">
           <div
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_80%_at_100%_0%,rgba(190,242,100,0.12),transparent_65%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_80%_at_100%_0%,rgba(225,29,46,0.14),transparent_65%)]"
             aria-hidden
           />
 
@@ -146,7 +150,9 @@ export default function DashboardPage() {
             </div>
           ) : inProgress ? (
             <div className="relative">
-              <Badge variant="success">In progress</Badge>
+              <Badge variant="outline" className="border-[#e11d2e]/30 bg-[#e11d2e]/10 text-[#e11d2e]">
+                In progress
+              </Badge>
               <h2 className="mt-3 text-xl font-semibold">Continue where you left off</h2>
               <p className="mt-1.5 text-sm text-muted-foreground">
                 {session?.completedSets} of {session?.plannedSets} sets done ·{' '}
@@ -156,7 +162,14 @@ export default function DashboardPage() {
                 <Progress value={session?.completionPct ?? 0} label="Workout completion" />
                 <p className="mt-1.5 text-xs text-muted-foreground">{session?.completionPct ?? 0}% complete</p>
               </div>
-              <GradientButton size="lg" className="mt-5 w-full sm:w-auto" onClick={() => navigate('/workout')}>
+              <GradientButton
+                size="lg"
+                className="mt-5 w-full sm:w-auto"
+                onClick={() => {
+                  grantWorkoutAccess();
+                  navigate('/workout');
+                }}
+              >
                 <Play className="h-4 w-4" /> Continue workout
               </GradientButton>
             </div>
@@ -170,7 +183,13 @@ export default function DashboardPage() {
                 {session?.completedSets} of {session?.plannedSets} sets ·{' '}
                 {formatTimer((session?.durationSec ?? 0) * 1000)} gym time
               </p>
-              <Button className="mt-5" onClick={() => navigate('/workout')}>
+              <Button
+                className="mt-5"
+                onClick={() => {
+                  grantWorkoutAccess();
+                  navigate('/workout');
+                }}
+              >
                 View summary <ArrowRight className="h-4 w-4" />
               </Button>
             </div>

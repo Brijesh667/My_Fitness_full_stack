@@ -72,6 +72,7 @@ function finishInternal(session, endedAt, now = endedAt) {
   session.durationSec = session.firstStartedAt
     ? Math.max(0, Math.round(session.accumulatedMs / 1000))
     : 0;
+  session.accumulatedMs = 0;
   session.lastActivityAt = now;
 
   resolveExerciseStatuses(session, endedAt);
@@ -204,6 +205,7 @@ export async function startSession(user, date) {
   }
 
   recalcSession(session);
+  startTimerIfIdle(session, new Date());
   await session.save();
   return { session, created: true };
 }

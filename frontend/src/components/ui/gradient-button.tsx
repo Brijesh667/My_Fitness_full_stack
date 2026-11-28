@@ -22,8 +22,8 @@ export const GradientButton = forwardRef<HTMLButtonElement, GradientButtonProps>
       type={type}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full font-semibold text-zinc-950 shadow-[0_10px_30px_-12px_rgba(52,211,153,0.7)] transition-transform duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60',
-        'bg-[linear-gradient(110deg,#d9f99d_0%,#a7f3d0_45%,#34d399_100%)] hover:brightness-105',
+        'inline-flex items-center justify-center gap-2 rounded-full font-semibold text-white shadow-[0_10px_30px_-12px_rgba(225,29,46,0.7)] transition-transform duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60',
+        'bg-[linear-gradient(110deg,#e11d2e_0%,#f12a3d_50%,#ff5a6b_100%)] hover:brightness-105',
         sizes[size],
         className
       )}

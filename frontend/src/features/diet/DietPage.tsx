@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Apple, Check, Pencil, Plus, SkipForward, Sparkles, X } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MacroBar } from '@/components/macro-bar';
 import { EmptyState } from '@/components/empty-state';
@@ -19,7 +19,7 @@ import {
   type MealType
 } from '@/lib/dates';
 import { getApiError } from '@/lib/api';
-import { formatNumber } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 import type { DietItem, DietLogMeal } from '@/lib/types';
 
 type LogStatus = DietLogMeal['status'];
@@ -200,27 +200,38 @@ export default function DietPage() {
   }
 
   return (
-    <div className="container-page py-6 sm:py-8">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            {formatDateLong(date)}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">Today’s diet</h1>
+    <div className="container-page space-y-4 py-4 sm:py-6">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#0a0a0c] p-6 sm:p-8">
+        <div
+          className="pointer-events-none absolute -right-28 -top-28 size-[22rem] rounded-full bg-[#e11d2e]/10 blur-[110px]"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/35">
+              {formatDateLong(date)}
+            </p>
+            <h1 className="mt-2 font-display text-[clamp(2.8rem,5vw,4rem)] font-extrabold leading-[0.9] tracking-[-0.015em] text-[#f7f2e8]">
+              Today’s <span className="italic text-[#e11d2e]">fuel.</span>
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/45">
+              Targets, meals, and what actually made it to the plate.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/diet/plan">
+              <Button variant="outline" size="sm">
+                Edit plan
+              </Button>
+            </Link>
+            <Link to="/diet/assistant">
+              <Button size="sm">
+                <Sparkles className="h-4 w-4" /> Assistant
+              </Button>
+            </Link>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Link to="/diet/plan">
-            <Button variant="outline" size="sm">
-              Edit plan
-            </Button>
-          </Link>
-          <Link to="/diet/assistant">
-            <Button variant="secondary" size="sm">
-              <Sparkles className="h-4 w-4" /> Assistant
-            </Button>
-          </Link>
-        </div>
-      </header>
+      </section>
 
       {!plan ? (
         <EmptyState
@@ -242,39 +253,68 @@ export default function DietPage() {
         />
       ) : (
         <div className="space-y-4">
-          <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-semibold">Macros vs targets</h2>
-                <p className="text-xs text-muted-foreground">
-                  {logQuery.data?.exists === false ? 'Nothing logged yet today.' : 'Totals update as you tick meals.'}
-                </p>
-              </div>
-              <Badge variant={(log?.adherencePct ?? 0) >= 70 ? 'success' : 'muted'}>
-                {log?.adherencePct ?? 0}% adherence
-              </Badge>
-            </div>
+          <div className="grid gap-3 lg:grid-cols-[0.72fr_1.28fr]">
+            <Card className="flex h-full flex-col p-5 sm:p-6">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
+                Adherence
+              </p>
+              <p className="mt-2 font-display text-4xl font-extrabold leading-none text-[#f7f2e8]">
+                {log?.adherencePct ?? 0}%
+              </p>
+              <Progress
+                value={log?.adherencePct ?? 0}
+                label="Diet adherence"
+                className="mt-4 h-1.5 bg-white/10"
+                barClassName="bg-[linear-gradient(90deg,#e11d2e,#ff5a6b)]"
+              />
+              <p className="mt-auto pt-4 text-[11px] leading-relaxed text-white/30">
+                {logQuery.data?.exists === false
+                  ? 'Nothing logged yet today.'
+                  : 'Updates as you tick meals.'}
+              </p>
+            </Card>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <MacroBar
-                label="Calories"
-                value={log?.totals.calories ?? 0}
-                target={plan.dailyTargets.calories}
-                unit=" kcal"
-              />
-              <MacroBar
-                label="Protein"
-                value={log?.totals.proteinG ?? 0}
-                target={plan.dailyTargets.proteinG}
-              />
-              <MacroBar label="Carbs" value={log?.totals.carbsG ?? 0} target={plan.dailyTargets.carbsG} />
-              <MacroBar label="Fat" value={log?.totals.fatG ?? 0} target={plan.dailyTargets.fatG} />
-            </div>
-          </Card>
+            <Card className="p-5 sm:p-6">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/30">
+                    Nutrition
+                  </p>
+                  <h2 className="mt-1 font-display text-2xl font-bold text-[#f7f2e8]">
+                    Macros vs targets.
+                  </h2>
+                </div>
+                <p className="text-[11px] text-white/30">Logged today</p>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <MacroBar
+                  label="Calories"
+                  value={log?.totals.calories ?? 0}
+                  target={plan.dailyTargets.calories}
+                  unit=" kcal"
+                />
+                <MacroBar
+                  label="Protein"
+                  value={log?.totals.proteinG ?? 0}
+                  target={plan.dailyTargets.proteinG}
+                />
+                <MacroBar label="Carbs" value={log?.totals.carbsG ?? 0} target={plan.dailyTargets.carbsG} />
+                <MacroBar label="Fat" value={log?.totals.fatG ?? 0} target={plan.dailyTargets.fatG} />
+              </div>
+            </Card>
+          </div>
 
           <div>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-semibold">Meals</h2>
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/30">
+                  Meals
+                </p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#f7f2e8]">
+                  What’s on the plate.
+                </h2>
+              </div>
               <Button variant="outline" size="sm" onClick={() => setAddingExtra(true)}>
                 <Plus className="h-4 w-4" /> Add extra food
               </Button>
@@ -300,30 +340,41 @@ export default function DietPage() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-medium">{MEAL_LABELS[row.type]}</h3>
-                            {row.extra ? <Badge variant="outline">Extra</Badge> : null}
-                            {row.time ? <span className="text-xs text-muted-foreground">{row.time}</span> : null}
+                            <h3 className="font-display text-xl font-bold text-[#f7f2e8]">
+                              {MEAL_LABELS[row.type]}
+                            </h3>
+                            {row.extra ? (
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#e11d2e]">
+                                Extra
+                              </span>
+                            ) : null}
+                            {row.time ? <span className="text-xs text-white/30">{row.time}</span> : null}
                             {row.status ? (
-                              <Badge
-                                variant={
+                              <span
+                                className={cn(
+                                  'text-[10px] font-semibold uppercase tracking-[0.12em]',
                                   row.status === 'eaten'
-                                    ? 'success'
+                                    ? 'text-success'
                                     : row.status === 'skipped'
-                                      ? 'muted'
-                                      : 'warning'
-                                }
+                                      ? 'text-white/30'
+                                      : 'text-warning'
+                                )}
                               >
                                 {row.status}
-                              </Badge>
+                              </span>
                             ) : (
-                              <Badge variant="muted">Not logged</Badge>
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/25">
+                                Not logged
+                              </span>
                             )}
                           </div>
                           {row.notes ? (
-                            <p className="mt-1 text-xs text-muted-foreground">{row.notes}</p>
+                            <p className="mt-1 text-xs text-white/35">{row.notes}</p>
                           ) : null}
                         </div>
-                        <p className="text-sm font-medium">{formatNumber(total)} kcal</p>
+                        <p className="font-display text-lg font-bold text-[#f7f2e8]">
+                          {formatNumber(total)} kcal
+                        </p>
                       </div>
 
                       <ul className="mt-2 space-y-1">

@@ -1,16 +1,19 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from './layouts/app-layout';
+import { AuthLayout } from './layouts/auth-layout';
 import { PublicLayout } from './layouts/public-layout';
-import { ProtectedRoute, PublicOnlyRoute } from './route-guards';
+import { ProtectedRoute, PublicOnlyRoute, WorkoutEntryGuard } from './route-guards';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { Button } from '@/components/ui/button';
 
 const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
+const AboutPage = lazy(() => import('@/features/about/AboutPage'));
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'));
 const SignupPage = lazy(() => import('@/features/auth/SignupPage'));
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
 const PlanPage = lazy(() => import('@/features/plan/PlanPage'));
+const DayViewPage = lazy(() => import('@/features/plan/DayViewPage'));
 const DayEditorPage = lazy(() => import('@/features/plan/DayEditorPage'));
 const LibraryPage = lazy(() => import('@/features/exercises/LibraryPage'));
 const WorkoutPage = lazy(() => import('@/features/workout/WorkoutPage'));
@@ -52,7 +55,11 @@ export function AppRoutes() {
         <Routes>
           <Route element={<PublicLayout />}>
             <Route index element={<LandingPage />} />
-            <Route element={<PublicOnlyRoute />}>
+            <Route path="about" element={<AboutPage />} />
+          </Route>
+
+          <Route element={<PublicOnlyRoute />}>
+            <Route element={<AuthLayout />}>
               <Route path="login" element={<LoginPage />} />
               <Route path="signup" element={<SignupPage />} />
             </Route>
@@ -62,10 +69,13 @@ export function AppRoutes() {
             <Route element={<AppLayout />}>
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="plan" element={<PlanPage />} />
+              <Route path="plan/:day/view" element={<DayViewPage />} />
               <Route path="plan/:day" element={<DayEditorPage />} />
               <Route path="exercises" element={<LibraryPage />} />
-              <Route path="workout" element={<WorkoutPage />} />
-              <Route path="workout/exercise/:planExerciseId" element={<ExerciseSessionPage />} />
+              <Route element={<WorkoutEntryGuard />}>
+                <Route path="workout" element={<WorkoutPage />} />
+                <Route path="workout/exercise/:planExerciseId" element={<ExerciseSessionPage />} />
+              </Route>
               <Route path="progress" element={<ProgressPage />} />
               <Route path="diet" element={<DietPage />} />
               <Route path="diet/plan" element={<DietPlanPage />} />

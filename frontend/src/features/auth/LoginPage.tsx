@@ -3,15 +3,16 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { LogIn } from 'lucide-react';
 import { Field } from '@/components/form-field';
-import { GradientButton } from '@/components/ui/gradient-button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
 import { applyFieldErrors } from '@/lib/api';
 import { loginSchema, type LoginValues } from '@/lib/schemas/auth';
-import { useLogin } from './api';
 import { formatWait } from '@/lib/utils';
+import { useLogin } from './api';
+
+const inputClassName =
+  'h-12 rounded-xl border-white/10 bg-white/[0.04] px-4 text-[#f7f2e8] placeholder:text-white/25 focus-visible:border-[#e11d2e] focus-visible:ring-[#e11d2e]/30';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ export default function LoginPage() {
   const returnTo = (() => {
     const state = location.state as { from?: string } | null;
     const value = state?.from;
-    return value?.startsWith('/') ? value : '/dashboard';
+    return value?.startsWith('/') ? value : '/plan';
   })();
 
   const onSubmit = (values: LoginValues) => {
@@ -53,54 +54,74 @@ export default function LoginPage() {
   };
 
   return (
-    <section className="container-page flex min-h-[calc(100dvh-12rem)] items-center justify-center py-10">
-      <div className="w-full max-w-md animate-fade-up">
-        <div className="mb-6 text-center">
-          <h1 className="text-2xl font-semibold sm:text-3xl">Welcome back</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Pick up where you left off.</p>
-        </div>
+    <div className="w-full max-w-md">
+      <Link
+        to="/"
+        className="inline-flex items-baseline font-display text-2xl font-extrabold italic tracking-tight text-[#f7f2e8]"
+      >
+        Fit<span className="text-[#e11d2e]">Zone</span>
+      </Link>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="surface space-y-4 p-5 sm:p-7">
-          {formError ? (
-            <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {formError}
-            </p>
-          ) : null}
+      <h1 className="mt-8 font-display text-[clamp(2.8rem,5vw,3.6rem)] font-extrabold leading-[0.9] tracking-[-0.015em]">
+        Welcome <span className="italic text-[#e11d2e]">back.</span>
+      </h1>
+      <p className="mt-3 text-sm leading-relaxed text-white/50">
+        Sign in to continue your fitness journey.
+      </p>
 
-          <Field label="Email" htmlFor="login-email" error={errors.email?.message}>
-            <Input
-              id="login-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              aria-invalid={Boolean(errors.email)}
-              {...register('email')}
-            />
-          </Field>
-
-          <Field label="Password" htmlFor="login-password" error={errors.password?.message}>
-            <PasswordInput
-              id="login-password"
-              autoComplete="current-password"
-              placeholder="Your password"
-              aria-invalid={Boolean(errors.password)}
-              {...register('password')}
-            />
-          </Field>
-
-          <GradientButton type="submit" className="w-full" loading={login.isPending}>
-            <LogIn className="h-4 w-4" /> Log in
-          </GradientButton>
-
-          <p className="text-center text-sm text-muted-foreground">
-            New here?{' '}
-            <Link to="/signup" className="font-medium text-primary hover:underline">
-              Create an account
-            </Link>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-5">
+        {formError ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-[#e11d2e]/30 bg-[#e11d2e]/10 px-4 py-3 text-sm text-[#ff8a94]"
+          >
+            {formError}
           </p>
-        </form>
-      </div>
-    </section>
+        ) : null}
+
+        <Field label="Email address" htmlFor="login-email" error={errors.email?.message}>
+          <Input
+            id="login-email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="Enter your email address"
+            aria-invalid={Boolean(errors.email)}
+            className={inputClassName}
+            {...register('email')}
+          />
+        </Field>
+
+        <Field label="Password" htmlFor="login-password" error={errors.password?.message}>
+          <Input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            aria-invalid={Boolean(errors.password)}
+            className={inputClassName}
+            {...register('password')}
+          />
+        </Field>
+
+        <Button
+          type="submit"
+          disabled={login.isPending}
+          className="h-12 w-full rounded-full text-sm font-semibold"
+        >
+          {login.isPending ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+
+      <p className="mt-7 text-center text-sm text-white/45">
+        New to FitZone?{' '}
+        <Link
+          to="/signup"
+          className="font-medium text-[#e11d2e] transition-colors hover:text-[#ff5a6b]"
+        >
+          Create account
+        </Link>
+      </p>
+    </div>
   );
 }

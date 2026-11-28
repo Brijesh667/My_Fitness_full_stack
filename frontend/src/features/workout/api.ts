@@ -10,6 +10,17 @@ export function useToday(date: string) {
   });
 }
 
+export function useSessions(from: string, to: string) {
+  return useQuery({
+    queryKey: ['sessions', from, to],
+    queryFn: () =>
+      apiGet<{ sessions: WorkoutSession[] }>('/sessions', { params: { from, to } }).then(
+        (data) => data.sessions
+      ),
+    staleTime: 30_000
+  });
+}
+
 function updateToday(
   queryClient: ReturnType<typeof useQueryClient>,
   date: string,
