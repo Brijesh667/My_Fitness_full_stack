@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Camera, Loader2, LogOut, Trash2, UserRound } from 'lucide-react';
+import { Camera, Loader2, LogOut, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Field } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,7 @@ import {
   GOAL_LABELS
 } from '@/lib/dates';
 import { profileFormSchema, type ProfileFormValues } from '@/lib/schemas/profile';
-import { assetUrl } from '@/lib/utils';
+import { assetUrl, initials } from '@/lib/utils';
 import { useAvatarMutations, useLogout, useMe, useUpdateProfile } from '@/features/auth/api';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -123,27 +123,38 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="container-page py-6 sm:py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold sm:text-3xl">Profile</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Optional details help the diet assistant tune its suggestions.
-        </p>
-      </header>
+    <div className="container-page space-y-4 py-4 sm:py-6">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#0a0a0c] p-6 sm:p-8">
+        <div
+          className="pointer-events-none absolute -right-28 -top-28 size-[22rem] rounded-full bg-[#e11d2e]/10 blur-[110px]"
+          aria-hidden="true"
+        />
+        <div className="relative">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/35">
+            Account settings
+          </p>
+          <h1 className="mt-2 font-display text-[clamp(2.8rem,5vw,4rem)] font-extrabold leading-[0.9] tracking-[-0.015em] text-[#f7f2e8]">
+            Your <span className="italic text-[#e11d2e]">profile.</span>
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/45">
+            Keep your details current so your plan and diet stay tuned to you.
+          </p>
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle className="text-base">Account</CardTitle>
+            <CardTitle className="font-display text-2xl">Account</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-col items-center text-center">
               <div className="relative">
-                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border bg-muted">
+                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/[0.04] font-display text-3xl font-bold text-[#f7f2e8]">
                   {avatar ? (
                     <img src={avatar} alt={`${user.name}'s avatar`} className="h-full w-full object-cover" />
                   ) : (
-                    <UserRound className="h-10 w-10 text-muted-foreground" aria-hidden />
+                    initials(user.name)
                   )}
                 </div>
                 {upload.isPending ? (
@@ -194,7 +205,7 @@ export default function ProfilePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Details</CardTitle>
+            <CardTitle className="font-display text-2xl">Details</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>

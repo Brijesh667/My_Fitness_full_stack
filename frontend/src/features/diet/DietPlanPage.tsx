@@ -218,7 +218,7 @@ export default function DietPlanPage() {
 
       <header className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold sm:text-3xl">
+          <h1 className="font-display text-3xl font-extrabold tracking-[-0.01em] text-[#f7f2e8] sm:text-4xl">
             {planQuery.data ? 'Edit diet plan' : 'Create diet plan'}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -574,7 +574,7 @@ export default function DietPlanPage() {
         )}
       </Card>
 
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-5 lg:bottom-4">
+      <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mt-5 lg:bottom-4">
         <Card className="flex items-center justify-between gap-3 border bg-background/95 p-3 shadow-lg backdrop-blur">
           <p className="hidden text-xs text-muted-foreground sm:block">
             Changes apply to future diet logs.

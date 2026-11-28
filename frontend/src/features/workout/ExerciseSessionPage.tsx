@@ -1,37 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  ArrowLeft,
-  Check,
-  ChevronDown,
-  Flag,
-  Info,
-  RotateCcw,
-  SkipForward
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from '@/components/empty-state';
-import { ErrorState } from '@/components/error-state';
-import { ConfirmDialog } from '@/components/confirm-dialog';
-import {
-  EXERCISE_STATUS_LABELS,
-  MUSCLE_LABELS,
-  todayKey
-} from '@/lib/dates';
+import { EXERCISE_STATUS_LABELS, MUSCLE_LABELS, todayKey } from '@/lib/dates';
 import { getApiError } from '@/lib/api';
-import { cn } from '@/lib/utils';
-import {
-  useSkipExercise,
-  useStartExercise,
-  useToday,
-  useUpdateSet
-} from './api';
-import { SessionTimerBar } from './SessionTimerBar';
+import { cn, formatTimer } from '@/lib/utils';
+import type { SessionSet } from '@/lib/types';
+import { useSkipExercise, useStartExercise, useToday, useUpdateSet } from './api';
 
 interface Draft {
   weight: string;
@@ -40,22 +18,31 @@ interface Draft {
 
 export default function ExerciseSessionPage() {
   const { planExerciseId } = useParams();
-  const date = todayKey();
   const navigate = useNavigate();
+  const date = todayKey();
+
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [confirmSkip, setConfirmSkip] = useState(false);
+  const [restSeconds, setRestSeconds] = useState(0);
+  const [restRunning, setRestRunning] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const clockAnchor = useRef({ at: Date.now(), elapsed: 0 });
+  const autoStarted = useRef<string | null>(null);
+
   const { data, isLoading, isError, error, refetch } = useToday(date);
   const startExercise = useStartExercise(date);
   const updateSet = useUpdateSet(date);
   const skip = useSkipExercise(date);
-  const [confirmSkip, setConfirmSkip] = useState(false);
-  const [expanded, setExpanded] = useState<number | null>(null);
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const autoStarted = useRef<string | null>(null);
 
   const session = data?.session ?? null;
   const group = session?.muscles.find((entry) =>
     entry.exercises.some((exercise) => exercise.planExerciseId === planExerciseId)
   );
   const exercise = group?.exercises.find((entry) => entry.planExerciseId === planExerciseId);
+  const exerciseList = session?.muscles.flatMap((entry) => entry.exercises) ?? [];
+  const exerciseIndex = exercise
+    ? exerciseList.findIndex((entry) => entry.planExerciseId === exercise.planExerciseId)
+    : -1;
 
   useEffect(() => {
     if (!session || !exercise || !planExerciseId) return;
@@ -72,77 +59,203 @@ export default function ExerciseSessionPage() {
     // Only auto-start once per exercise.
   }, [session?._id, exercise?.status, planExerciseId]);
 
-  const draftFor = (index: number, weightKg?: number, actualReps?: number): Draft =>
-    drafts[index] ?? {
-      weight: weightKg !== undefined ? String(weightKg) : '',
-      reps: actualReps !== undefined ? String(actualReps) : ''
-    };
+  useEffect(() => {
+    clockAnchor.current = { at: Date.now(), elapsed: session?.elapsedMs ?? 0 };
+    setNow(Date.now());
+  }, [session?.elapsedMs, session?.timerRunning]);
 
-  const updateDraft = (index: number, patch: Partial<Draft>, weightKg?: number, actualReps?: number) => {
-    const current = draftFor(index, weightKg, actualReps);
-    setDrafts((previous) => ({ ...previous, [index]: { ...current, ...patch } }));
+  useEffect(() => {
+    if (!session?.timerRunning) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [session?.timerRunning]);
+
+  useEffect(() => {
+    if (!restRunning) return;
+    const interval = window.setInterval(() => {
+      setRestSeconds((seconds) => seconds + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [restRunning]);
+
+  useEffect(() => {
+    if (exercise?.status === 'completed') {
+      setRestRunning(false);
+      setRestSeconds(0);
+    }
+  }, [exercise?.status]);
+
+  useEffect(() => {
+    setRestSeconds(0);
+    setRestRunning(false);
+    setDrafts({});
+    setConfirmSkip(false);
+  }, [planExerciseId]);
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-10 w-64" />
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+        </div>
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+        <Card className="p-5 sm:p-6">
+          <h1 className="font-display text-3xl font-extrabold text-[#f7f2e8]">
+            Could not load this exercise
+          </h1>
+          <p className="mt-2 text-sm text-white/45">{getApiError(error).message}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button type="button" className="rounded-full" onClick={() => refetch()}>
+              Try again
+            </Button>
+            <Link
+              to="/workout"
+              className={cn(buttonVariants({ variant: 'outline' }), 'rounded-full')}
+            >
+              Back to workout
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+        <Card className="p-5 sm:p-6">
+          <h1 className="font-display text-3xl font-extrabold text-[#f7f2e8]">
+            No workout in progress
+          </h1>
+          <p className="mt-2 text-sm text-white/45">
+            Start today&apos;s workout from the workout page, then come back here to log your sets.
+          </p>
+          <Link
+            to="/workout"
+            className={cn(buttonVariants(), 'mt-5 rounded-full')}
+          >
+            Go to workout
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!exercise) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+        <Card className="p-5 sm:p-6">
+          <h1 className="font-display text-3xl font-extrabold text-[#f7f2e8]">
+            Exercise not found
+          </h1>
+          <p className="mt-2 text-sm text-white/45">
+            This exercise is not part of today&apos;s session.
+          </p>
+          <Link
+            to="/workout"
+            className={cn(buttonVariants(), 'mt-5 rounded-full')}
+          >
+            Back to workout
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  if (session.status === 'completed') {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+        <Card className="p-5 sm:p-6">
+          <h1 className="font-display text-3xl font-extrabold text-[#f7f2e8]">
+            Workout finished
+          </h1>
+          <p className="mt-2 text-sm text-white/45">This session is already saved.</p>
+          <Link
+            to="/workout"
+            className={cn(buttonVariants(), 'mt-5 rounded-full')}
+          >
+            View summary
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  const elapsed = session.timerRunning
+    ? clockAnchor.current.elapsed + (now - clockAnchor.current.at)
+    : session.elapsedMs;
+
+  const previousWeightFor = (index: number) => {
+    for (let current = index - 1; current >= 0; current -= 1) {
+      const candidate = exercise.sets[current];
+      if (candidate.completed && candidate.weightKg !== undefined) return candidate.weightKg;
+    }
+    return undefined;
   };
 
-  const parsedValues = (index: number, weightKg?: number, actualReps?: number) => {
-    const draft = draftFor(index, weightKg, actualReps);
-    const weight = draft.weight.trim() === '' ? undefined : Number(draft.weight);
-    const reps = draft.reps.trim() === '' ? undefined : Number(draft.reps);
+  const draftFor = (index: number, set: SessionSet): Draft =>
+    drafts[index] ?? {
+      weight:
+        set.weightKg !== undefined
+          ? String(set.weightKg)
+          : previousWeightFor(index) !== undefined
+            ? String(previousWeightFor(index))
+            : '',
+      reps: set.actualReps !== undefined ? String(set.actualReps) : String(set.plannedReps)
+    };
+
+  const valuesFor = (index: number, set: SessionSet) => {
+    const draft = draftFor(index, set);
+    const weightValue = draft.weight.trim();
+    const repsValue = draft.reps.trim();
+    const weight = weightValue === '' ? undefined : Number(weightValue);
+    const reps = repsValue === '' ? set.plannedReps : Number(repsValue);
 
     if (weight !== undefined) {
       if (!Number.isFinite(weight) || weight < 0 || weight > 1000 || !Number.isInteger(weight * 2)) {
         return { error: 'Weight must be between 0 and 1000 kg in 0.5 kg steps.' };
       }
     }
-    if (reps !== undefined) {
-      if (!Number.isInteger(reps) || reps < 0 || reps > 1000) {
-        return { error: 'Actual reps must be a whole number between 0 and 1000.' };
-      }
+    if (!Number.isInteger(reps) || reps < 0 || reps > 1000) {
+      return { error: 'Reps must be a whole number between 0 and 1000.' };
     }
     return { weight, reps };
   };
 
-  const toggleSet = (index: number, weightKg?: number, actualReps?: number) => {
-    if (!session || !exercise) return;
-    const set = exercise.sets[index];
-    const values = parsedValues(index, weightKg, actualReps);
-    if (values.error) {
-      toast.error(values.error);
-      return;
-    }
-
-    updateSet.mutate(
-      {
-        sessionId: session._id,
-        planExerciseId: exercise.planExerciseId,
-        setIndex: index,
-        completed: !set.completed,
-        ...(values.weight !== undefined ? { weightKg: values.weight } : {}),
-        ...(values.reps !== undefined ? { actualReps: values.reps } : {})
-      },
-      {
-        onSuccess: (result) => {
-          const updated = result.session.muscles
-            .flatMap((entry) => entry.exercises)
-            .find((entry) => entry.planExerciseId === exercise.planExerciseId);
-          if (set.completed && updated?.status !== 'completed') {
-            toast.success('Set reopened.');
-          }
-          if (!set.completed && updated?.status === 'completed') {
-            toast.success('Exercise complete.');
-            window.setTimeout(() => navigate('/workout'), 700);
-          }
-        },
-        onError: (apiError) => toast.error(getApiError(apiError).message)
-      }
-    );
+  const updateDraft = (index: number, patch: Partial<Draft>, set: SessionSet) => {
+    const current = draftFor(index, set);
+    setDrafts((existing) => ({ ...existing, [index]: { ...current, ...patch } }));
   };
 
-  const persistValues = (index: number, weightKg?: number, actualReps?: number) => {
-    if (!session || !exercise) return;
-    const set = exercise.sets[index];
-    if (!set.completed) return;
-    const values = parsedValues(index, weightKg, actualReps);
-    if (values.error) {
+  const startRest = () => {
+    setRestSeconds(0);
+    setRestRunning(true);
+  };
+
+  const toggleRest = () => {
+    setRestRunning((running) => !running);
+  };
+
+  const resetRest = () => {
+    setRestSeconds(0);
+    setRestRunning(false);
+  };
+
+  const completeSet = (index: number, set: SessionSet) => {
+    const values = valuesFor(index, set);
+    if ('error' in values) {
       toast.error(values.error);
       return;
     }
@@ -152,270 +265,290 @@ export default function ExerciseSessionPage() {
         planExerciseId: exercise.planExerciseId,
         setIndex: index,
         completed: true,
-        ...(values.weight !== undefined ? { weightKg: values.weight } : {}),
-        ...(values.reps !== undefined ? { actualReps: values.reps } : {})
+        actualReps: values.reps,
+        ...(values.weight !== undefined ? { weightKg: values.weight } : {})
       },
-      { onError: (apiError) => toast.error(getApiError(apiError).message) }
+      {
+        onSuccess: startRest,
+        onError: (apiError) => toast.error(getApiError(apiError).message)
+      }
     );
   };
 
-  if (isLoading) {
-    return (
-      <div className="container-page space-y-4 py-6">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-20 w-full rounded-2xl" />
-        <Skeleton className="h-24 w-full rounded-2xl" />
-        <Skeleton className="h-24 w-full rounded-2xl" />
-      </div>
-    );
-  }
+  const lastLoggedWeight = [...exercise.sets]
+    .reverse()
+    .find((set) => set.completed && set.weightKg !== undefined)?.weightKg;
 
-  if (isError) {
-    return (
-      <div className="container-page py-6">
-        <ErrorState error={error} onRetry={() => refetch()} />
-      </div>
-    );
-  }
+  const nextExercise =
+    exerciseList
+      .slice(exerciseIndex + 1)
+      .find((entry) => entry.status !== 'completed' && entry.status !== 'skipped') ?? null;
 
-  if (!session) {
-    return (
-      <div className="container-page py-6">
-        <EmptyState
-          icon={Info}
-          title="No workout in progress"
-          description="Start today’s workout from the workout page."
-          action={
-            <Link to="/workout">
-              <Button>Go to workout</Button>
-            </Link>
-          }
-        />
-      </div>
-    );
-  }
+  const goNext = () => {
+    if (nextExercise) {
+      navigate(`/workout/exercise/${nextExercise.planExerciseId}`);
+      return;
+    }
+    navigate('/workout');
+  };
 
-  if (!exercise) {
-    return (
-      <div className="container-page py-6">
-        <EmptyState
-          icon={Info}
-          title="Exercise not found"
-          description="This exercise is not part of today’s session."
-          action={
-            <Link to="/workout">
-              <Button>Back to workout</Button>
-            </Link>
-          }
-        />
-      </div>
+  const confirmSkipExercise = () => {
+    const nextId = nextExercise?.planExerciseId;
+    skip.mutate(
+      { sessionId: session._id, planExerciseId: exercise.planExerciseId },
+      {
+        onSuccess: () => {
+          setConfirmSkip(false);
+          if (nextId) navigate(`/workout/exercise/${nextId}`);
+          else navigate('/workout');
+        },
+        onError: (apiError) => toast.error(getApiError(apiError).message)
+      }
     );
-  }
+  };
 
-  if (session.status === 'completed') {
-    return (
-      <div className="container-page py-6">
-        <EmptyState
-          icon={Check}
-          title="Workout finished"
-          description="This session is already saved."
-          action={
-            <Link to="/workout">
-              <Button>View summary</Button>
-            </Link>
-          }
-        />
-      </div>
-    );
-  }
+  const statusTone =
+    exercise.status === 'completed'
+      ? 'border-success/30 bg-success/10 text-success'
+      : exercise.status === 'in_progress'
+        ? 'border-[#e11d2e]/30 bg-[#e11d2e]/10 text-[#e11d2e]'
+        : 'border-white/10 bg-white/[0.02] text-white/45';
 
   return (
-    <div className="container-page py-5 sm:py-6">
-      <Link to="/workout" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Workout
-      </Link>
-
-      <header className="mt-2 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            {group ? MUSCLE_LABELS[group.muscle] : 'Exercise'}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">{exercise.name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {exercise.sets.length} set{exercise.sets.length === 1 ? '' : 's'} ·{' '}
-            {exercise.sets.filter((set) => set.completed).length} completed
-          </p>
-        </div>
-        <Badge variant={exercise.status === 'completed' ? 'success' : 'warning'}>
-          {EXERCISE_STATUS_LABELS[exercise.status]}
-        </Badge>
-      </header>
-
-      <div className="mt-4">
-        <SessionTimerBar session={session} date={date} />
+    <div className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+      <div className="flex items-center justify-between gap-3">
+        <Link to="/workout" className="text-sm text-white/45 transition-colors hover:text-white">
+          Back to workout
+        </Link>
+        <p className="text-xs text-white/35">
+          Exercise {exerciseIndex + 1} of {exerciseList.length}
+        </p>
       </div>
 
-      <div className="mt-4 space-y-2.5">
-        {exercise.sets.map((set, index) => {
-          const draft = draftFor(index, set.weightKg, set.actualReps);
-          const isExpanded = expanded === index;
-          const summary =
-            set.weightKg !== undefined || set.actualReps !== undefined
-              ? [set.weightKg !== undefined ? `${set.weightKg} kg` : null, set.actualReps !== undefined ? `${set.actualReps} reps` : null]
-                  .filter(Boolean)
-                  .join(' × ')
-              : null;
+      <header className="mt-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e11d2e]">
+            {group ? MUSCLE_LABELS[group.muscle] : 'Exercise'}
+          </p>
+          <h1 className="mt-1 font-display text-[clamp(2.4rem,5.5vw,3.6rem)] font-extrabold leading-[0.94] text-[#f7f2e8]">
+            {exercise.name}
+          </h1>
+          <p className="mt-2 text-sm text-white/40">
+            {exercise.sets.length} set{exercise.sets.length === 1 ? '' : 's'} ·{' '}
+            {exercise.sets.map((set) => set.plannedReps).join(' / ')} reps
+          </p>
+        </div>
+        <span
+          className={cn(
+            'rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em]',
+            statusTone
+          )}
+        >
+          {EXERCISE_STATUS_LABELS[exercise.status]}
+        </span>
+      </header>
 
+      <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+        <Card className="p-4">
+          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">
+            Session time
+          </p>
+          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#f7f2e8] sm:text-3xl">
+            {formatTimer(elapsed)}
+          </p>
+          <p className="mt-3 text-[11px] leading-relaxed text-white/30">
+            Tracks automatically for the whole workout.
+          </p>
+        </Card>
+
+        <Card className="p-4">
+          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#e11d2e]">
+            Rest time
+          </p>
+          <div className="mt-2 flex items-end justify-between gap-3">
+            <p
+              data-testid="rest-timer"
+              className="font-mono text-2xl font-semibold tabular-nums text-[#f7f2e8] sm:text-3xl"
+            >
+              {formatTimer(restSeconds * 1000)}
+            </p>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-full border-white/10 text-white/60 hover:bg-white/5 hover:text-white"
+              onClick={toggleRest}
+              disabled={exercise.status === 'completed'}
+            >
+              {restRunning ? 'Pause' : 'Start'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="rounded-full px-2.5 text-white/35 hover:text-white"
+              onClick={resetRest}
+            >
+              Reset
+            </Button>
+          </div>
+        </Card>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-2xl font-bold text-[#f7f2e8]">Sets</h2>
+        <p className="text-xs text-white/35">
+          {lastLoggedWeight !== undefined
+            ? `Previous weight: ${lastLoggedWeight} kg`
+            : 'No previous weight yet'}
+        </p>
+      </div>
+
+      <div className="mt-3 space-y-2.5">
+        {exercise.sets.map((set, index) => {
+          const draft = draftFor(index, set);
           return (
             <Card
               key={index}
               className={cn(
-                'overflow-hidden p-0 transition-colors',
-                set.completed && 'border-success/35 bg-success/5'
+                'p-3.5 transition-colors sm:p-4',
+                set.completed && 'border-success/30 bg-success/[0.04]'
               )}
             >
-              <div className="flex items-center gap-3 p-3.5">
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={set.completed}
-                  aria-label={`Mark set ${index + 1} ${set.completed ? 'incomplete' : 'complete'}`}
-                  onClick={() => toggleSet(index, set.weightKg, set.actualReps)}
-                  disabled={updateSet.isPending || startExercise.isPending || exercise.status === 'pending'}
-                  className={cn(
-                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 transition-colors',
-                    set.completed
-                      ? 'border-success bg-success text-zinc-950'
-                      : 'border-input bg-background text-transparent hover:border-primary'
-                  )}
-                >
-                  <Check className="h-5 w-5" strokeWidth={3} />
-                </button>
-
-                <button
-                  type="button"
-                  className="min-w-0 flex-1 text-left"
-                  aria-expanded={isExpanded}
-                  onClick={() => setExpanded(isExpanded ? null : index)}
-                >
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_1fr_1fr_auto] sm:items-end">
+                <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">Set {index + 1}</span>
-                    {set.tag === 'failure' ? <Badge variant="warning">Failure</Badge> : null}
-                    {set.completed ? <Badge variant="success">Done</Badge> : null}
+                    <p className="font-display text-lg font-bold text-[#f7f2e8]">
+                      Set {index + 1}
+                    </p>
+                    {set.tag === 'failure' ? (
+                      <span className="rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-warning">
+                        Failure
+                      </span>
+                    ) : null}
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Planned {set.plannedReps} reps{summary ? ` · ${summary}` : ''}
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setExpanded(isExpanded ? null : index)}
-                  aria-label={`${isExpanded ? 'Hide' : 'Show'} weight and actual reps for set ${index + 1}`}
-                  aria-expanded={isExpanded}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted"
-                >
-                  <ChevronDown className={cn('h-5 w-5 transition-transform', isExpanded && 'rotate-180')} />
-                </button>
-              </div>
-
-              {isExpanded ? (
-                <div className="border-t bg-background/40 p-3.5 pt-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor={`weight-${index}`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                        Weight (kg, optional)
-                      </label>
-                      <Input
-                        id={`weight-${index}`}
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        max={1000}
-                        step={0.5}
-                        placeholder="0"
-                        value={draft.weight}
-                        onChange={(event) =>
-                          updateDraft(index, { weight: event.target.value }, set.weightKg, set.actualReps)
-                        }
-                        onBlur={() => persistValues(index, set.weightKg, set.actualReps)}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={`reps-${index}`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                        Actual reps (optional)
-                      </label>
-                      <Input
-                        id={`reps-${index}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={1000}
-                        step={1}
-                        placeholder={String(set.plannedReps)}
-                        value={draft.reps}
-                        onChange={(event) =>
-                          updateDraft(index, { reps: event.target.value }, set.weightKg, set.actualReps)
-                        }
-                        onBlur={() => persistValues(index, set.weightKg, set.actualReps)}
-                      />
-                    </div>
-                  </div>
-                  <p className="mt-2 text-[11px] text-muted-foreground">
-                    Values save on blur after the set is completed.
+                  <p className="mt-0.5 text-[11px] text-white/35">
+                    {set.plannedReps} reps planned
                   </p>
                 </div>
-              ) : null}
+
+                <div>
+                  <label
+                    htmlFor={`weight-${index}`}
+                    className="mb-1 block text-[10px] uppercase tracking-[0.1em] text-white/35"
+                  >
+                    Weight (kg)
+                  </label>
+                  <Input
+                    id={`weight-${index}`}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={1000}
+                    step={0.5}
+                    placeholder="0"
+                    value={draft.weight}
+                    onChange={(event) => updateDraft(index, { weight: event.target.value }, set)}
+                    disabled={set.completed}
+                    className="h-11 bg-white/[0.03] text-[#f7f2e8]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`reps-${index}`}
+                    className="mb-1 block text-[10px] uppercase tracking-[0.1em] text-white/35"
+                  >
+                    Reps
+                  </label>
+                  <Input
+                    id={`reps-${index}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={1000}
+                    step={1}
+                    placeholder={String(set.plannedReps)}
+                    value={draft.reps}
+                    onChange={(event) => updateDraft(index, { reps: event.target.value }, set)}
+                    disabled={set.completed}
+                    className="h-11 bg-white/[0.03] text-[#f7f2e8]"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 sm:justify-end">
+                  {set.completed ? (
+                    <Button
+                      type="button"
+                      disabled
+                      className="h-11 w-full rounded-full bg-success px-5 text-[#0a0a0c] opacity-100 shadow-none disabled:opacity-100 sm:w-auto"
+                    >
+                      Completed
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      className="h-11 w-full rounded-full px-5 sm:w-auto"
+                      onClick={() => completeSet(index, set)}
+                      disabled={updateSet.isPending || startExercise.isPending}
+                    >
+                      Complete set
+                    </Button>
+                  )}
+                </div>
+              </div>
             </Card>
           );
         })}
       </div>
 
-      <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-        {exercise.status === 'completed' ? (
-          <Link to="/workout" className="flex-1">
-            <Button className="w-full" variant="secondary">
-              <RotateCcw className="h-4 w-4" /> Back to workout
+      {confirmSkip ? (
+        <Card className="mt-4 border-destructive/30 bg-destructive/5 p-4">
+          <p className="text-sm font-medium text-[#f7f2e8]">Skip {exercise.name}?</p>
+          <p className="mt-1 text-xs leading-relaxed text-white/40">
+            Any completed sets will be cleared and the exercise will be marked skipped.
+          </p>
+          <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setConfirmSkip(false)}
+              disabled={skip.isPending}
+            >
+              Keep training
             </Button>
-          </Link>
-        ) : null}
-        <Button
-          variant="outline"
-          className="flex-1 text-muted-foreground hover:text-destructive"
-          onClick={() => setConfirmSkip(true)}
-          disabled={skip.isPending}
-        >
-          <SkipForward className="h-4 w-4" /> Skip this exercise
-        </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="rounded-full"
+              onClick={confirmSkipExercise}
+              disabled={skip.isPending}
+            >
+              {skip.isPending ? 'Skipping…' : 'Skip exercise'}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mt-5 lg:bottom-4">
+        <Card className="flex gap-2 border-white/10 bg-[#0a0a0c]/95 p-2.5 shadow-2xl backdrop-blur">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1 rounded-full border-white/10 text-white/55 hover:bg-white/5 hover:text-white"
+            onClick={() => setConfirmSkip(true)}
+            disabled={skip.isPending || confirmSkip}
+          >
+            Skip exercise
+          </Button>
+          <Button type="button" className="flex-1 rounded-full" onClick={goNext}>
+            {nextExercise ? 'Next exercise' : 'Back to workout'}
+          </Button>
+        </Card>
       </div>
-
-      <ConfirmDialog
-        open={confirmSkip}
-        onOpenChange={setConfirmSkip}
-        title={`Skip ${exercise.name}?`}
-        description="Completed sets for this exercise will be cleared and it will be marked skipped."
-        confirmLabel="Skip exercise"
-        destructive
-        pending={skip.isPending}
-        onConfirm={() => {
-          if (!session) return;
-          skip.mutate(
-            { sessionId: session._id, planExerciseId: exercise.planExerciseId },
-            {
-              onSuccess: () => {
-                setConfirmSkip(false);
-                toast.success('Exercise skipped.');
-                navigate('/workout');
-              },
-              onError: (apiError) => toast.error(getApiError(apiError).message)
-            }
-          );
-        }}
-      />
-
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-        <Flag className="h-3.5 w-3.5" /> Finish the whole workout from the workout page.
-      </p>
     </div>
   );
 }

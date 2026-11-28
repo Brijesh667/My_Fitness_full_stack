@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { useMe } from '@/features/auth/api';
+import { hasWorkoutAccess } from '@/features/workout/access';
 
 export function ProtectedRoute() {
   const { data: user, isLoading } = useMe();
@@ -22,6 +23,13 @@ export function ProtectedRoute() {
 export function PublicOnlyRoute() {
   const { data: user, isLoading } = useMe();
   if (isLoading) return null;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to="/plan" replace />;
+  return <Outlet />;
+}
+
+export function WorkoutEntryGuard() {
+  if (!hasWorkoutAccess()) {
+    return <Navigate to="/plan" replace />;
+  }
   return <Outlet />;
 }

@@ -200,7 +200,7 @@ export default function DietAssistantPage() {
       <header className="mt-2 mb-5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-primary" />
-          <h1 className="text-2xl font-semibold sm:text-3xl">Diet assistant</h1>
+          <h1 className="font-display text-3xl font-extrabold tracking-[-0.01em] text-[#f7f2e8] sm:text-4xl">Diet assistant</h1>
         </div>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           Generate a structured plan or one meal from the local knowledge base. Review it first —
@@ -402,7 +402,7 @@ export default function DietAssistantPage() {
               <Card className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <Badge variant="success">Draft plan</Badge>
+                    <Badge variant="outline" className="border-[#e11d2e]/30 bg-[#e11d2e]/10 text-[#e11d2e]">Draft plan</Badge>
                     <h2 className="mt-2 font-semibold">{result.plan.summary}</h2>
                   </div>
                   <div className="text-right">
@@ -520,7 +520,7 @@ export default function DietAssistantPage() {
           ) : result.meal ? (
             <>
               <Card className="p-4 sm:p-5">
-                <Badge variant="success">Draft meal</Badge>
+                <Badge variant="outline" className="border-[#e11d2e]/30 bg-[#e11d2e]/10 text-[#e11d2e]">Draft meal</Badge>
                 <div className="mt-2 flex items-start justify-between gap-2">
                   <div>
                     <h2 className="font-semibold">

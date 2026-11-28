@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from './layouts/app-layout';
+import { AuthLayout } from './layouts/auth-layout';
 import { PublicLayout } from './layouts/public-layout';
-import { ProtectedRoute, PublicOnlyRoute } from './route-guards';
+import { ProtectedRoute, PublicOnlyRoute, WorkoutEntryGuard } from './route-guards';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { Button } from '@/components/ui/button';
 
@@ -55,7 +56,10 @@ export function AppRoutes() {
           <Route element={<PublicLayout />}>
             <Route index element={<LandingPage />} />
             <Route path="about" element={<AboutPage />} />
-            <Route element={<PublicOnlyRoute />}>
+          </Route>
+
+          <Route element={<PublicOnlyRoute />}>
+            <Route element={<AuthLayout />}>
               <Route path="login" element={<LoginPage />} />
               <Route path="signup" element={<SignupPage />} />
             </Route>
@@ -68,8 +72,10 @@ export function AppRoutes() {
               <Route path="plan/:day/view" element={<DayViewPage />} />
               <Route path="plan/:day" element={<DayEditorPage />} />
               <Route path="exercises" element={<LibraryPage />} />
-              <Route path="workout" element={<WorkoutPage />} />
-              <Route path="workout/exercise/:planExerciseId" element={<ExerciseSessionPage />} />
+              <Route element={<WorkoutEntryGuard />}>
+                <Route path="workout" element={<WorkoutPage />} />
+                <Route path="workout/exercise/:planExerciseId" element={<ExerciseSessionPage />} />
+              </Route>
               <Route path="progress" element={<ProgressPage />} />
               <Route path="diet" element={<DietPage />} />
               <Route path="diet/plan" element={<DietPlanPage />} />

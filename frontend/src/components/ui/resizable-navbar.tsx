@@ -1,8 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react';
+import { motion, useMotionValueEvent, useScroll } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
 export interface NavItem {
@@ -168,7 +169,7 @@ export const MobileNav = ({ children, className, visible }: MobileNavProps) => {
 
 export const MobileNavHeader = ({ children, className }: MobileNavHeaderProps) => {
   return (
-    <div className={cn('flex w-full flex-row items-center justify-between', className)}>
+    <div className={cn('relative z-50 flex w-full flex-row items-center justify-between', className)}>
       {children}
     </div>
   );
@@ -180,31 +181,28 @@ export const MobileNavMenu = ({
   isOpen,
   onClose
 }: MobileNavMenuProps) => {
+  if (!isOpen) return null;
+
   return (
-    <AnimatePresence>
-      {isOpen ? (
-        <>
-          <button
-            type="button"
-            aria-label="Close navigation menu"
-            onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] lg:hidden"
-          />
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className={cn(
-              'absolute inset-x-0 top-[3.75rem] z-50 flex w-full flex-col items-stretch gap-1 rounded-2xl border border-white/10 bg-[#0b0b0e]/95 p-3 shadow-[0_28px_60px_-30px_rgba(0,0,0,1)] backdrop-blur-xl',
-              className
-            )}
-          >
-            {children}
-          </motion.div>
-        </>
-      ) : null}
-    </AnimatePresence>
+    <>
+      {createPortal(
+        <button
+          type="button"
+          aria-label="Dismiss navigation menu"
+          onClick={onClose}
+          className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] lg:hidden"
+        />,
+        document.body
+      )}
+      <div
+        className={cn(
+          'absolute inset-x-0 top-[3.75rem] z-50 flex w-full animate-fade-up flex-col items-stretch gap-1 rounded-2xl border border-white/10 bg-[#0b0b0e] p-3 shadow-[0_28px_60px_-30px_rgba(0,0,0,1)] backdrop-blur-xl',
+          className
+        )}
+      >
+        {children}
+      </div>
+    </>
   );
 };
 

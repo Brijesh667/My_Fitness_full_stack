@@ -11,6 +11,7 @@ interface ConfirmDialogProps {
   destructive?: boolean;
   pending?: boolean;
   onConfirm: () => void;
+  className?: string;
 }
 
 export function ConfirmDialog({
@@ -22,7 +23,8 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   destructive = false,
   pending = false,
-  onConfirm
+  onConfirm,
+  className
 }: ConfirmDialogProps) {
   return (
     <ResponsiveSheet
@@ -30,6 +32,7 @@ export function ConfirmDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
+      className={className}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>

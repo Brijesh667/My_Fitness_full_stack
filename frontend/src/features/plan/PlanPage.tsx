@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/error-state';
 import { useAnalytics } from '@/features/progress/api';
 import { useSessions, useStartSession, useToday } from '@/features/workout/api';
+import { grantWorkoutAccess } from '@/features/workout/access';
 import { getApiError } from '@/lib/api';
 import {
   DAY_KEYS,
@@ -30,7 +31,6 @@ import {
   MUSCLE_LABELS,
   addDaysKey,
   dayKeyFromDateKey,
-  formatDateLong,
   formatDateShort,
   todayKey,
   type DayKey
@@ -48,15 +48,6 @@ const DAY_STATE_LABEL: Record<DayState, string> = {
   upcoming: 'Upcoming',
   missed: 'Missed',
   rest: 'Rest day'
-};
-
-const DAY_STATE_CLASS: Record<DayState, string> = {
-  completed: 'border-transparent bg-[#e11d2e] text-white',
-  active: 'border-[#e11d2e]/40 bg-[#e11d2e]/10 text-[#e11d2e]',
-  ready: 'border-[#e11d2e]/35 bg-[#e11d2e]/5 text-[#e11d2e]',
-  upcoming: 'border-white/10 bg-white/[0.02] text-white/40',
-  missed: 'border-[#e11d2e]/20 bg-[#e11d2e]/5 text-[#e11d2e]/70',
-  rest: 'border-white/10 bg-white/[0.02] text-white/40'
 };
 
 const STRIP_STATE_CLASS: Record<DayState, string> = {
@@ -93,16 +84,6 @@ function dayStateFor(
 
 function exerciseCountOf(day?: PlanDay) {
   return day?.muscles.reduce((total, group) => total + group.exercises.length, 0) ?? 0;
-}
-
-function plannedSetsOf(day?: PlanDay) {
-  return (
-    day?.muscles.reduce(
-      (total, group) =>
-        total + group.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0),
-      0
-    ) ?? 0
-  );
 }
 
 function muscleSummary(day?: PlanDay) {
@@ -157,7 +138,7 @@ export default function PlanPage() {
   const weekSessionsQuery = useSessions(monday, sunday);
   const summaryQuery = useAnalytics('week');
 
-  if (planQuery.isLoading || todayQuery.isLoading) {
+  if (planQuery.isLoading || todayQuery.isLoading || weekSessionsQuery.isLoading) {
     return <PlanPageSkeleton />;
   }
 
@@ -201,19 +182,23 @@ export default function PlanPage() {
   const currentSession = current.session;
   const currentState = current.state;
   const currentExercises = exerciseCountOf(currentDay);
-  const currentPlannedSets = currentSession?.plannedSets ?? plannedSetsOf(currentDay);
-  const currentCompletedSets = currentSession?.completedSets ?? 0;
   const currentPct = currentSession?.completionPct ?? 0;
 
   const trainingDays = plan.days.filter((day) => day.muscles.length > 0).length;
   const restDays = 7 - trainingDays;
+  const planIsEmpty = trainingDays === 0;
   const staticDays = plan.days.filter((day) => day.day !== 'sun');
   const summary = summaryQuery.data;
+  const hasWeekActivity = weekSessions.length > 0 || Boolean(todaySession);
+  const setupMode = planIsEmpty || !hasWeekActivity;
+  const showRestDay = !setupMode && currentExercises === 0 && currentState === 'rest';
+  const showSetToday = currentExercises === 0 && !showRestDay;
 
   const onStart = () => {
     if (currentState !== 'ready' || currentExercises === 0) return;
     startSession.mutate(undefined, {
       onSuccess: () => {
+        grantWorkoutAccess();
         weekSessionsQuery.refetch();
         summaryQuery.refetch();
         navigate('/workout');
@@ -265,14 +250,16 @@ export default function PlanPage() {
               Weekly <span className="italic text-[#e11d2e]">Plan.</span>
             </h1>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/65">
-              One split for the whole week. Start today&apos;s session and keep every set honest.
+              {planIsEmpty
+                ? 'Your week is open. Set each day, then start today’s session.'
+                : 'One split for the whole week. Start today’s session and keep every set honest.'}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/65 backdrop-blur-sm">
-                {trainingDays} training days
+                {planIsEmpty ? 'New week' : `${trainingDays} training days`}
               </span>
               <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/65 backdrop-blur-sm">
-                {restDays} rest days
+                {planIsEmpty ? '7 days to set' : `${restDays} rest days`}
               </span>
               {summary ? (
                 <span className="rounded-full border border-[#e11d2e]/30 bg-[#e11d2e]/10 px-3 py-1 text-[11px] text-[#e11d2e] backdrop-blur-sm">
@@ -288,76 +275,49 @@ export default function PlanPage() {
       <div className="grid gap-3 xl:grid-cols-[0.72fr_1.28fr]">
         <div className="group h-full">
           <StashCard className="flex h-full min-h-[340px] flex-col p-5 sm:p-6 lg:min-h-[340px]">
-            <div className="flex h-full flex-col justify-between gap-4">
+            <div className="flex h-full flex-col justify-between gap-5">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">
+                {formatDateShort(today)}
+              </p>
+
               <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e11d2e]">
-                      Current day
-                    </p>
-                    <p className="mt-1.5 text-xs text-white/40">{formatDateLong(today)}</p>
-                  </div>
-                  <span
-                    className={cn(
-                      'inline-flex rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em]',
-                      DAY_STATE_CLASS[currentState]
-                    )}
-                  >
-                    {DAY_STATE_LABEL[currentState]}
+                <div className="flex items-center gap-4">
+                  <span className="grid size-14 shrink-0 place-items-center rounded-xl border border-[#e11d2e]/25 bg-[#e11d2e]/5 font-display text-xl font-bold uppercase tracking-wide text-[#f7f2e8]">
+                    {todayDay.toUpperCase()}
                   </span>
+                  <p className="font-display text-2xl font-extrabold leading-6 tracking-[-0.01em] text-[#f7f2e8]">
+                    Today workout
+                  </p>
                 </div>
-
-                <div className="mt-4 flex items-center gap-3">
-                  <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.03] font-display text-xl font-bold uppercase tracking-wide text-[#f7f2e8]">
-                    {todayDay}
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="font-display text-3xl font-extrabold leading-none text-[#f7f2e8]">
-                      {DAY_LABELS[todayDay]}
-                    </h2>
-                    <p className="mt-1.5 truncate text-sm text-white/45">
-                      {currentDay?.muscles.length
-                        ? muscleSummary(currentDay)
-                        : 'Recovery day'}
-                    </p>
-                  </div>
-                </div>
-
-                {currentState === 'rest' ? (
-                  <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-3">
-                    <div className="flex items-center gap-2 text-[#e11d2e]">
-                      <Moon className="size-4" />
-                      <p className="text-sm font-medium">Rest and recover</p>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-white/40">
-                      No training is scheduled today. Recovery is part of the plan.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="mt-4 flex items-center justify-between text-xs text-white/40">
-                      <span>{currentExercises} exercises</span>
-                      <span>
-                        {currentCompletedSets}/{currentPlannedSets} sets
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {currentDay?.muscles.length ? (
+                    currentDay.muscles.map((group) => (
+                      <span
+                        key={group.muscle}
+                        className="rounded-full border border-[#e11d2e]/30 bg-[#e11d2e]/5 px-3 py-1 text-[15px] font-medium text-[#e11d2e]"
+                      >
+                        {MUSCLE_LABELS[group.muscle]}
                       </span>
-                    </div>
+                    ))
+                  ) : (
+                    <span className="rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 text-[15px] font-medium text-white/45">
+                      {setupMode ? 'No exercises yet' : 'Recovery day'}
+                    </span>
+                  )}
+                </div>
+              </div>
 
-                    {currentSession ? (
-                      <div className="mt-2">
-                        <Progress
-                          value={currentPct}
-                          label="Current workout completion"
-                          className="h-2 bg-white/10"
-                          barClassName="bg-[linear-gradient(90deg,#e11d2e,#ff5a6b)]"
-                        />
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-[11px] leading-relaxed text-white/30">
-                        The timer starts with your first set.
-                      </p>
-                    )}
-                  </>
-                )}
+              <div>
+                <Progress
+                  value={currentPct}
+                  label="Current workout completion"
+                  className="h-2 bg-white/10"
+                  barClassName="bg-[linear-gradient(90deg,#e11d2e,#ff5a6b)]"
+                />
+                <p className="mt-2 text-[11px] text-white/35">
+                  <span className="font-medium text-white/65">{currentExercises}</span> total
+                  exercise{currentExercises === 1 ? '' : 's'}
+                </p>
               </div>
 
               <div>
@@ -372,12 +332,15 @@ export default function PlanPage() {
                 ) : currentState === 'active' ? (
                   <Button
                     type="button"
-                    onClick={() => navigate('/workout')}
+                    onClick={() => {
+                      grantWorkoutAccess();
+                      navigate('/workout');
+                    }}
                     className="h-11 w-full rounded-full"
                   >
                     <Play className="size-4 fill-current" /> Continue workout
                   </Button>
-                ) : currentState === 'rest' ? (
+                ) : showRestDay ? (
                   <Button
                     type="button"
                     disabled
@@ -386,13 +349,14 @@ export default function PlanPage() {
                   >
                     <Moon className="size-4" /> Rest day
                   </Button>
-                ) : currentExercises === 0 ? (
-                  <Link
-                    to={`/plan/${todayDay}`}
-                    className={cn(buttonVariants({ size: 'lg' }), 'h-11 w-full rounded-full')}
+                ) : showSetToday ? (
+                  <Button
+                    type="button"
+                    onClick={() => navigate(`/plan/${todayDay}`)}
+                    className="h-11 w-full rounded-full"
                   >
-                    Add exercises to start <ArrowRight className="size-4" />
-                  </Link>
+                    Set today
+                  </Button>
                 ) : (
                   <Button
                     type="button"
@@ -405,31 +369,33 @@ export default function PlanPage() {
                     ) : (
                       <Play className="size-4 fill-current" />
                     )}
-                    {startSession.isPending ? 'Starting…' : 'Start workout'}
+                    {startSession.isPending ? 'Starting…' : 'Start today'}
                     {!startSession.isPending ? <ArrowRight className="size-4" /> : null}
                   </Button>
                 )}
 
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Link
-                    to={`/plan/${todayDay}/view`}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'rounded-full border-white/10 text-white/65 hover:bg-white/5 hover:text-white'
-                    )}
-                  >
-                    View day
-                  </Link>
-                  <Link
-                    to={`/plan/${todayDay}`}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'rounded-full border-white/10 text-white/65 hover:bg-white/5 hover:text-white'
-                    )}
-                  >
-                    <Pencil className="size-3.5" /> Edit day
-                  </Link>
-                </div>
+                {currentExercises > 0 || showRestDay ? (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Link
+                      to={`/plan/${todayDay}/view`}
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'sm' }),
+                        'rounded-full border-white/10 text-white/65 hover:bg-white/5 hover:text-white'
+                      )}
+                    >
+                      View day
+                    </Link>
+                    <Link
+                      to={`/plan/${todayDay}`}
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'sm' }),
+                        'rounded-full border-white/10 text-white/65 hover:bg-white/5 hover:text-white'
+                      )}
+                    >
+                      <Pencil className="size-3.5" /> Edit day
+                    </Link>
+                  </div>
+                ) : null}
               </div>
             </div>
           </StashCard>
@@ -438,6 +404,7 @@ export default function PlanPage() {
         <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {staticDays.map((day) => {
             const date = addDaysKey(monday, DAY_KEYS.indexOf(day.day));
+            const dayExercises = exerciseCountOf(day);
             return (
               <div key={day.day} className="group h-full">
                 <StashCard className="flex h-full min-h-[165px] flex-col p-4 sm:p-4 lg:min-h-[190px]">
@@ -450,30 +417,48 @@ export default function PlanPage() {
                         {DAY_LABELS[day.day]}
                       </StashCardTitle>
                       <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/45">
-                        {exerciseNames(day)}
+                        {dayExercises
+                          ? exerciseNames(day)
+                          : setupMode
+                            ? 'No exercises yet'
+                            : 'Rest day'}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <Link
-                        to={`/plan/${day.day}/view`}
-                        className={cn(
-                          buttonVariants({ variant: 'outline', size: 'sm' }),
-                          'min-w-0 flex-1 rounded-full border-white/10 text-white/65 hover:bg-white/5 hover:text-white'
-                        )}
-                      >
-                        View day
-                      </Link>
-                      <Link
-                        to={`/plan/${day.day}`}
-                        aria-label={`Edit ${DAY_LABELS[day.day]}`}
-                        className={cn(
-                          buttonVariants({ variant: 'ghost', size: 'icon' }),
-                          'shrink-0 rounded-full text-white/40 hover:bg-white/5 hover:text-white'
-                        )}
-                      >
-                        <Pencil className="size-4" />
-                      </Link>
+                      {dayExercises || !setupMode ? (
+                        <>
+                          <Link
+                            to={`/plan/${day.day}/view`}
+                            className={cn(
+                              buttonVariants({ variant: 'outline', size: 'sm' }),
+                              'min-w-0 flex-1 rounded-full border-white/10 text-white/65 hover:bg-white/5 hover:text-white'
+                            )}
+                          >
+                            View day
+                          </Link>
+                          <Link
+                            to={`/plan/${day.day}`}
+                            aria-label={`Edit ${DAY_LABELS[day.day]}`}
+                            className={cn(
+                              buttonVariants({ variant: 'ghost', size: 'icon' }),
+                              'shrink-0 rounded-full text-white/40 hover:bg-white/5 hover:text-white'
+                            )}
+                          >
+                            <Pencil className="size-4" />
+                          </Link>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => navigate(`/plan/${day.day}`)}
+                          className="h-9 w-full rounded-full border-[#e11d2e]/30 bg-[#e11d2e]/5 text-[#e11d2e] hover:bg-[#e11d2e]/10 hover:text-[#e11d2e]"
+                        >
+                          Set day
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </StashCard>
@@ -504,15 +489,15 @@ export default function PlanPage() {
                   </p>
                 </div>
               </div>
-              <Link
-                to="/plan/sun"
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'w-fit rounded-full border-white/10 text-white/60 hover:bg-white/5 hover:text-white'
-                )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => navigate('/plan/sun')}
+                className="w-fit rounded-full border-white/10 text-white/60 hover:bg-white/5 hover:text-white"
               >
-                <Pencil className="size-3.5" /> Edit Sunday
-              </Link>
+                <Pencil className="size-3.5" /> {setupMode ? 'Set Sunday' : 'Edit Sunday'}
+              </Button>
             </div>
           </StashCard>
         </div>

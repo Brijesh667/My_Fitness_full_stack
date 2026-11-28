@@ -3,15 +3,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { ArrowRight, Loader2 } from 'lucide-react';
 import { Field } from '@/components/form-field';
-import { GradientButton } from '@/components/ui/gradient-button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
 import { applyFieldErrors } from '@/lib/api';
 import { signupSchema, type SignupValues } from '@/lib/schemas/auth';
-import { useSignup } from './api';
 import { formatWait } from '@/lib/utils';
+import { useSignup } from './api';
+
+const inputClassName =
+  'h-12 rounded-xl border-white/10 bg-white/[0.04] px-4 text-[#f7f2e8] placeholder:text-white/25 focus-visible:border-[#e11d2e] focus-visible:ring-[#e11d2e]/30';
 
 export default function SignupPage() {
   const navigate = useNavigate();
@@ -32,12 +33,14 @@ export default function SignupPage() {
     signup.mutate(values, {
       onSuccess: () => {
         toast.success('Account created. Set your weekly plan next.');
-        navigate('/dashboard', { replace: true });
+        navigate('/plan', { replace: true });
       },
       onError: (error) => {
         const apiError = applyFieldErrors(error, setError);
         if (apiError.status === 429) {
-          setFormError(`Too many attempts. Try again in ${formatWait(apiError.retryAfterSec ?? 60)}.`);
+          setFormError(
+            `Too many attempts. Try again in ${formatWait(apiError.retryAfterSec ?? 60)}.`
+          );
         } else {
           setFormError(apiError.fields ? null : apiError.message);
         }
@@ -46,79 +49,97 @@ export default function SignupPage() {
   };
 
   return (
-    <section className="container-page flex min-h-[calc(100dvh-12rem)] items-center justify-center py-10">
-      <div className="w-full max-w-md animate-fade-up">
-        <div className="mb-6 text-center">
-          <h1 className="text-2xl font-semibold sm:text-3xl">Create your account</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Name, email and password. That is all we need to start.
-          </p>
-        </div>
+    <div className="w-full max-w-md">
+      <Link
+        to="/"
+        className="inline-flex items-baseline font-display text-2xl font-extrabold italic tracking-tight text-[#f7f2e8]"
+      >
+        Fit<span className="text-[#e11d2e]">Zone</span>
+      </Link>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="surface space-y-4 p-5 sm:p-7">
-          {formError ? (
-            <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {formError}
-            </p>
-          ) : null}
+      <h1 className="mt-8 font-display text-[clamp(2.8rem,5vw,3.6rem)] font-extrabold leading-[0.9] tracking-[-0.015em]">
+        Create your <span className="italic text-[#e11d2e]">account.</span>
+      </h1>
+      <p className="mt-3 text-sm leading-relaxed text-white/50">
+        Start with your name, email, and a password.
+      </p>
 
-          <Field label="Name" htmlFor="name" error={errors.name?.message}>
-            <Input
-              id="name"
-              autoComplete="name"
-              placeholder="Your name"
-              aria-invalid={Boolean(errors.name)}
-              aria-describedby={errors.name ? 'name-error' : undefined}
-              {...register('name')}
-            />
-          </Field>
-
-          <Field label="Email" htmlFor="email" error={errors.email?.message}>
-            <Input
-              id="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              aria-invalid={Boolean(errors.email)}
-              aria-describedby={errors.email ? 'email-error' : undefined}
-              {...register('email')}
-            />
-          </Field>
-
-          <Field
-            label="Password"
-            htmlFor="password"
-            error={errors.password?.message}
-            hint="8–64 characters, with at least one letter and one number."
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-5">
+        {formError ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-[#e11d2e]/30 bg-[#e11d2e]/10 px-4 py-3 text-sm text-[#ff8a94]"
           >
-            <PasswordInput
-              id="password"
-              autoComplete="new-password"
-              placeholder="Create a password"
-              aria-invalid={Boolean(errors.password)}
-              aria-describedby={errors.password ? 'password-error' : undefined}
-              {...register('password')}
-            />
-          </Field>
-
-          <GradientButton type="submit" className="w-full" loading={signup.isPending}>
-            Create account <ArrowRight className="h-4 w-4" />
-          </GradientButton>
-
-          <p className="text-center text-sm text-muted-foreground">
-            Already have an account?{' '}
-            <Link to="/login" className="font-medium text-primary hover:underline">
-              Log in
-            </Link>
+            {formError}
           </p>
-        </form>
+        ) : null}
 
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-          {signup.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-          Your password is stored as a hash, never as plain text.
-        </p>
-      </div>
-    </section>
+        <Field label="Name" htmlFor="name" error={errors.name?.message}>
+          <Input
+            id="name"
+            autoComplete="name"
+            placeholder="Your name"
+            aria-invalid={Boolean(errors.name)}
+            aria-describedby={errors.name ? 'name-error' : undefined}
+            className={inputClassName}
+            {...register('name')}
+          />
+        </Field>
+
+        <Field label="Email address" htmlFor="email" error={errors.email?.message}>
+          <Input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="Enter your email address"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'email-error' : undefined}
+            className={inputClassName}
+            {...register('email')}
+          />
+        </Field>
+
+        <Field
+          label="Password"
+          htmlFor="password"
+          error={errors.password?.message}
+          hint="8–64 characters, with at least one letter and one number."
+        >
+          <Input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="Create a password"
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={errors.password ? 'password-error' : undefined}
+            className={inputClassName}
+            {...register('password')}
+          />
+        </Field>
+
+        <Button
+          type="submit"
+          disabled={signup.isPending}
+          className="h-12 w-full rounded-full text-sm font-semibold"
+        >
+          {signup.isPending ? 'Creating account…' : 'Create account'}
+        </Button>
+      </form>
+
+      <p className="mt-7 text-center text-sm text-white/45">
+        Already have an account?{' '}
+        <Link
+          to="/login"
+          className="font-medium text-[#e11d2e] transition-colors hover:text-[#ff5a6b]"
+        >
+          Sign in
+        </Link>
+      </p>
+
+      <p className="mt-5 text-center text-[11px] leading-relaxed text-white/25">
+        Your password is stored as a hash, never as plain text.
+      </p>
+    </div>
   );
 }
