@@ -56,13 +56,15 @@ describe('workout sessions', () => {
     expect(blocked.body.error.code).toBe('REST_DAY');
   });
 
-  it('starts a session once, snapshots the plan, and leaves the timer stopped', async () => {
+  it('starts a session once, snapshots the plan, and starts the day timer at zero', async () => {
     const { cookie, ids } = await setupPlan(1, 2);
     const first = await start(cookie);
     expect(first.status).toBe(201);
     const session = first.body.data.session;
     expect(session.status).toBe('in_progress');
-    expect(session.timerRunning).toBe(false);
+    expect(session.timerRunning).toBe(true);
+    expect(session.accumulatedMs).toBe(0);
+    expect(session.elapsedMs).toBeLessThan(2_000);
     expect(session.plannedSets).toBe(2);
     expect(session.muscles[0].exercises[0].planExerciseId).toBe(ids[0]);
     expect(session.muscles[0].exercises[0].status).toBe('pending');
@@ -133,24 +135,32 @@ describe('workout sessions', () => {
     expect(finished.body.data.session.timerRunning).toBe(false);
     expect(finished.body.data.session.durationSec).toBeGreaterThanOrEqual(16);
     expect(finished.body.data.session.durationSec).toBeLessThan(20);
+    expect(finished.body.data.session.accumulatedMs).toBe(0);
+    expect(finished.body.data.session.elapsedMs).toBe(0);
     expect(finished.body.data.session.endedAt).toBeTruthy();
   });
 
-  it('saves zero duration when the timer never ran', async () => {
+  it('starts the day timer at zero and resets it after finishing', async () => {
     const { cookie } = await setupPlan();
     const created = await start(cookie);
+    expect(created.body.data.session.timerRunning).toBe(true);
+    expect(created.body.data.session.accumulatedMs).toBe(0);
+    expect(created.body.data.session.elapsedMs).toBeLessThan(2_000);
+
     const finished = await api()
       .post(`/api/sessions/${created.body.data.session._id}/finish`)
       .set('Cookie', cookie);
-    expect(finished.body.data.session.durationSec).toBe(0);
+    expect(finished.body.data.session.timerRunning).toBe(false);
+    expect(finished.body.data.session.accumulatedMs).toBe(0);
+    expect(finished.body.data.session.elapsedMs).toBe(0);
     expect(finished.body.data.session.muscles[0].exercises[0].status).toBe('skipped');
   });
 
-  it('auto-starts the timer when an exercise starts and tracks set completion', async () => {
+  it('keeps the day timer running when an exercise starts and tracks set completion', async () => {
     const { cookie, ids } = await setupPlan(1, 2);
     const created = await start(cookie);
     const id = created.body.data.session._id;
-    expect(created.body.data.session.timerRunning).toBe(false);
+    expect(created.body.data.session.timerRunning).toBe(true);
 
     const started = await api()
       .post(`/api/sessions/${id}/exercises/${ids[0]}/start`)
@@ -282,6 +292,8 @@ describe('workout sessions', () => {
     expect(new Date(session.endedAt).getTime()).toBe(past.getTime());
     expect(session.durationSec).toBe(1);
     expect(session.timerRunning).toBe(false);
+    expect(session.accumulatedMs).toBe(0);
+    expect(session.elapsedMs).toBe(0);
   });
 
   it('lists, deletes and isolates sessions per user', async () => {

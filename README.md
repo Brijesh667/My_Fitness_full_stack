@@ -10,7 +10,16 @@ keep a seven-day diet plan with a retrieval-grounded assistant.
   zod, multer/Cloudinary (local mock by default), pino, Vitest + supertest.
 - **Frontend:** React 18 + Vite + TypeScript, Tailwind, shadcn-style components,
   TanStack Query, react-hook-form + zod, Recharts, sonner, vaul.
-- **Design:** dark by default with a light toggle, mobile-first at 360px.
+- **Design:** the landing red/cream dark theme across the app, mobile-first at 360px.
+
+## App flow
+
+- Login and signup use a full-screen split layout and land on `/plan`.
+- A new user gets **Set today**, **Set day**, and **Set Sunday** actions instead of empty-day views.
+- The workout page is not linked from the nav. Access is granted from the plan’s Start/Continue action; opening `/workout` directly redirects to `/plan`.
+- The day timer starts at zero when the workout starts and resets after finishing.
+- Each exercise has its own rest timer that starts at zero, counts up after a set, and resets when the exercise is completed.
+- All authenticated pages use the same landing red/cream palette and top navigation.
 
 ## Quick start
 
@@ -160,11 +169,10 @@ cross-site setup is needed. Do not switch the cookie to `SameSite=None`.
      Render dashboard; `sync:false` entries stay out of the repository.
    - Wait for the service to become live; copy its `https://...onrender.com`
      URL.
-2. **Update the Vercel rewrite**:
-   - Edit `frontend/vercel.json` and replace
-     `REPLACE_WITH_RENDER_URL` with the Render hostname (keep
-     `https://...onrender.com/api/$1`).
-   - Commit that change.
+2. **Check the Vercel rewrite**:
+   - `frontend/vercel.json` already points `/api/*` at
+     `https://my-fitness-full-stack.onrender.com/api/*`.
+   - Update that hostname if the Render service URL changes, then commit.
 3. **Vercel second** (frontend):
    - Import the repository and set **Root Directory = `frontend`**.
    - Framework preset: Vite (or no framework; build `npm run build`, output
