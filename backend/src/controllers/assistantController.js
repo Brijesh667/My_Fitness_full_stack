@@ -2,7 +2,12 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { runAssistant } from '../services/assistantService.js';
 import { getAssistantUsage, refundAssistantQuota } from '../services/assistantQuotaService.js';
 
-const REFUNDABLE_CODES = new Set(['AI_PROVIDER_ERROR', 'AI_INVALID_OUTPUT', 'LLM_NOT_CONFIGURED']);
+const REFUNDABLE_CODES = new Set([
+  'AI_PROVIDER_ERROR',
+  'AI_INVALID_OUTPUT',
+  'AI_SAFETY_BLOCKED',
+  'LLM_NOT_CONFIGURED'
+]);
 
 export const generateHandler = asyncHandler(async (req, res) => {
   try {

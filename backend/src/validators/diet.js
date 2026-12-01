@@ -47,7 +47,7 @@ const planDaySchema = z
 export const dietPlanSchema = z
   .object({
     name: z.string().trim().min(2, 'Name must be 2–40 characters').max(40, 'Name must be 2–40 characters'),
-    goal: z.enum(['fat_loss', 'muscle_gain', 'maintain', 'strength']),
+    goal: z.enum(['fat_loss', 'muscle_gain', 'weight_gain', 'maintain', 'strength']),
     dailyTargets: z
       .object({
         calories: z.coerce.number().min(800, 'Calories must be between 800 and 6000').max(6000, 'Calories must be between 800 and 6000'),

@@ -55,6 +55,7 @@ async function request(path, body) {
 
 export const openaiProvider = {
   name: 'openai',
+  embeddingModel: env.EMBEDDING_MODEL,
 
   async embed(texts) {
     const data = await request('embeddings', {

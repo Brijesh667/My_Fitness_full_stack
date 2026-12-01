@@ -87,24 +87,50 @@ export const mealResponseSchema = z
   })
   .strict();
 
+export const answerResponseSchema = z
+  .object({
+    answer: z.string().trim().min(1).max(4000),
+    assumptions,
+    warnings,
+    citations: z.array(citation).max(10).default([]),
+    disclaimer: z.string().trim().max(500)
+  })
+  .strict();
+
 export const assistantRequestSchema = z
   .object({
-    mode: z.enum(['plan', 'meal']),
-    goal: z.enum(['fat_loss', 'muscle_gain', 'maintain', 'strength']),
+    mode: z.enum(['plan', 'meal', 'answer']).optional(),
+    goal: z.enum(['fat_loss', 'muscle_gain', 'weight_gain', 'maintain', 'strength']).optional(),
     mealsPerDay: z.coerce.number().int().min(3).max(6).default(4),
-    dietPreference: z.enum(['veg', 'non_veg', 'eggetarian', 'vegan']),
+    dietPreference: z.enum(['veg', 'non_veg', 'eggetarian', 'vegan']).optional(),
     allergies: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
     cuisine: z.string().trim().max(30).optional(),
     notes: z.string().trim().max(300).optional(),
+    query: z.string().trim().max(500, 'Keep the question under 500 characters').optional(),
     day: z.enum(DAY_KEYS).optional(),
     mealType: z.enum(MEAL_TYPES).optional()
   })
   .strict()
   .superRefine((input, ctx) => {
+    if (input.mode !== 'answer') {
+      if (!input.goal) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['goal'], message: 'Choose a goal' });
+      }
+      if (!input.dietPreference) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['dietPreference'],
+          message: 'Choose a diet preference'
+        });
+      }
+    }
     if (input.mode === 'meal' && !input.day) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['day'], message: 'Choose a day for the meal' });
     }
     if (input.mode === 'meal' && !input.mealType) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['mealType'], message: 'Choose a meal type' });
+    }
+    if (input.mode === 'answer' && !input.query) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['query'], message: 'Enter a question' });
     }
   });

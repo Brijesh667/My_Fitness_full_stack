@@ -35,7 +35,7 @@ const dietPlanSchema = new mongoose.Schema(
     goal: {
       type: String,
       required: true,
-      enum: ['fat_loss', 'muscle_gain', 'maintain', 'strength']
+      enum: ['fat_loss', 'muscle_gain', 'weight_gain', 'maintain', 'strength']
     },
     dailyTargets: {
       type: dietTotalsSchema,

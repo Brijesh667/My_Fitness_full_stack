@@ -55,18 +55,30 @@ async function request(path, body) {
 
 export const geminiProvider = {
   name: 'gemini',
+  embeddingModel: env.EMBEDDING_MODEL,
 
-  async embed(texts) {
-    const data = await request(`models/${env.EMBEDDING_MODEL}:batchEmbedContents`, {
-      requests: texts.map((text) => ({
-        model: `models/${env.EMBEDDING_MODEL}`,
-        content: { parts: [{ text }] },
-        ...(env.EMBEDDING_DIMENSIONS
-          ? { outputDimensionality: env.EMBEDDING_DIMENSIONS }
-          : {})
-      }))
+  async embed(texts, { taskType = 'RETRIEVAL_DOCUMENT' } = {}) {
+    const batches = [];
+    for (let start = 0; start < texts.length; start += 100) {
+      const batch = texts.slice(start, start + 100);
+      const data = await request(`models/${env.EMBEDDING_MODEL}:batchEmbedContents`, {
+        requests: batch.map((text) => ({
+          model: `models/${env.EMBEDDING_MODEL}`,
+          content: { parts: [{ text }] },
+          taskType,
+          outputDimensionality: env.EMBEDDING_DIMENSIONS
+        }))
+      });
+      batches.push(...(data.embeddings ?? []).map((entry) => entry.values ?? []));
+    }
+
+    // gemini-embedding-001 only returns unit-length vectors at 3072 dims.
+    // Smaller output dimensions must be normalised before cosine search.
+    return batches.map((vector) => {
+      if (vector.length >= 3072 || vector.length === 0) return vector;
+      const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+      return norm === 0 ? vector : vector.map((value) => value / norm);
     });
-    return (data.embeddings ?? []).map((entry) => entry.values ?? []);
   },
 
   async generate({ system, user }) {

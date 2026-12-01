@@ -11,9 +11,17 @@ const profileShape = {
   gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).nullable().optional(),
   heightCm: optionalNumber(50, 260, 'Height must be between 50 and 260 cm'),
   weightKg: optionalNumber(20, 400, 'Weight must be between 20 and 400 kg'),
-  goal: z.enum(['fat_loss', 'muscle_gain', 'maintain', 'strength']).nullable().optional(),
+  goal: z
+    .enum(['fat_loss', 'muscle_gain', 'weight_gain', 'maintain', 'strength'])
+    .nullable()
+    .optional(),
   experience: z.enum(['beginner', 'intermediate', 'advanced']).nullable().optional(),
-  dietPreference: z.enum(['veg', 'non_veg', 'eggetarian', 'vegan']).nullable().optional()
+  dietPreference: z.enum(['veg', 'non_veg', 'eggetarian', 'vegan']).nullable().optional(),
+  allergies: z
+    .array(z.string().trim().min(1, 'Allergy must be 1–30 characters').max(30, 'Allergy must be 1–30 characters'))
+    .max(10, 'List at most 10 allergies')
+    .nullable()
+    .optional()
 };
 
 export const updateProfileSchema = z
