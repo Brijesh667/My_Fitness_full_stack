@@ -24,12 +24,18 @@ const envSchema = z.object({
   LLM_PROVIDER: z.enum(['gemini', 'openai', 'mock']).default('gemini'),
   LLM_API_KEY: z.string().default('dummy_llm_api_key'),
   LLM_MODEL: z.string().default('set_me_later'),
-  EMBEDDING_MODEL: z.string().default('set_me_later'),
+  EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
   EMBEDDING_DIMENSIONS: z.preprocess(
     (value) => (value === '' || value === undefined ? undefined : Number(value)),
-    z.number().int().min(128).max(3072).optional()
+    z.number().int().min(128).max(3072).default(768)
   ),
   RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(6),
+  RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.55),
+  PINECONE_API_KEY: z.string().default('dummy_pinecone_api_key'),
+  PINECONE_INDEX: z.string().default('myfitness-rag'),
+  PINECONE_NAMESPACE: z.string().default('nutrition-v1'),
+  PINECONE_CLOUD: z.enum(['aws', 'gcp', 'azure']).default('aws'),
+  PINECONE_REGION: z.string().default('us-east-1'),
   APP_TIMEZONE: z
     .string()
     .default('Asia/Kolkata')
