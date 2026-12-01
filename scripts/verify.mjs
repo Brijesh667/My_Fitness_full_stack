@@ -41,7 +41,9 @@ async function main() {
   await step('frontend lint', () => run('npm', ['run', 'lint'], FRONTEND));
   await step('frontend build', () => run('npm', ['run', 'build'], FRONTEND));
   await step('seed exercises', () => run('npm', ['run', 'seed:exercises'], BACKEND));
-  await step('ingest rag documents', () => run('npm', ['run', 'rag:ingest'], BACKEND));
+  await step('ingest rag documents', () =>
+    run('npm', ['run', 'rag:ingest'], BACKEND, { RAG_MOCK: 'true', RAG_MIN_SCORE: '0' })
+  );
   await step('same-origin proxy verification', () =>
     run('node', ['scripts/verify-proxy.mjs'], ROOT, {
       VERIFY_BACKEND_PORT: '5100',

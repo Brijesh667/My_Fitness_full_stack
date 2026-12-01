@@ -112,6 +112,13 @@ export const assistantRequestSchema = z
   })
   .strict()
   .superRefine((input, ctx) => {
+    if (!input.mode && !input.query) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['mode'],
+        message: 'Choose plan, meal or answer mode'
+      });
+    }
     if (input.mode === 'plan' || input.mode === 'meal') {
       if (!input.goal) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['goal'], message: 'Choose a goal' });

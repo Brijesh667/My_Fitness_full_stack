@@ -16,7 +16,7 @@ async function start() {
     return;
   }
 
-  if (env.RAG_MOCK) {
+  if (env.RAG_MOCK || env.LLM_PROVIDER === 'mock') {
     try {
       // The mock vector store lives in this process, so seed it on boot.
       const { ingestDocuments } = await import('./rag/ingest.js');

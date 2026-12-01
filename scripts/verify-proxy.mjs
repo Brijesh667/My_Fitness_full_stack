@@ -86,6 +86,7 @@ async function main() {
     CLIENT_URL: PROXY_URL,
     NODE_ENV: 'development',
     RAG_MOCK: 'true',
+    RAG_MIN_SCORE: '0',
     CLOUDINARY_MOCK: 'true',
     ASSISTANT_DAILY_LIMIT: '5',
     APP_TIMEZONE: 'Asia/Kolkata',
@@ -103,7 +104,9 @@ async function main() {
     run('npm', ['run', 'build'], FRONTEND, { VITE_API_URL: '/api' })
   );
   await step('seed exercises', () => run('npm', ['run', 'seed:exercises'], BACKEND));
-  await step('ingest rag documents', () => run('npm', ['run', 'rag:ingest'], BACKEND));
+  await step('ingest rag documents', () =>
+    run('npm', ['run', 'rag:ingest'], BACKEND, { RAG_MOCK: 'true', RAG_MIN_SCORE: '0' })
+  );
 
   try {
     await step('start backend and proxy', async () => {
