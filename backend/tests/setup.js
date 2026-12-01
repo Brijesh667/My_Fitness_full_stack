@@ -9,6 +9,7 @@ process.env.CLIENT_URL = 'http://localhost:5173';
 process.env.COOKIE_SECURE = 'false';
 process.env.CLOUDINARY_MOCK = 'true';
 process.env.RAG_MOCK = 'true';
+process.env.RAG_MIN_SCORE = '0';
 process.env.APP_TIMEZONE = 'Asia/Kolkata';
 process.env.ASSISTANT_DAILY_LIMIT = '5';
 process.env.LOGIN_PAIR_LIMIT = '1000';

@@ -73,7 +73,7 @@ export const planResponseSchema = z
       ),
     citations: z.array(citation).max(10).default([]),
     warnings,
-    disclaimer: z.string().trim().max(500)
+    disclaimer: z.string().trim().max(500).optional().default('')
   })
   .strict();
 
@@ -83,7 +83,7 @@ export const mealResponseSchema = z
     assumptions,
     warnings,
     citations: z.array(citation).max(10).default([]),
-    disclaimer: z.string().trim().max(500)
+    disclaimer: z.string().trim().max(500).optional().default('')
   })
   .strict();
 
@@ -93,7 +93,7 @@ export const answerResponseSchema = z
     assumptions,
     warnings,
     citations: z.array(citation).max(10).default([]),
-    disclaimer: z.string().trim().max(500)
+    disclaimer: z.string().trim().max(500).optional().default('')
   })
   .strict();
 
@@ -112,7 +112,7 @@ export const assistantRequestSchema = z
   })
   .strict()
   .superRefine((input, ctx) => {
-    if (input.mode !== 'answer') {
+    if (input.mode === 'plan' || input.mode === 'meal') {
       if (!input.goal) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['goal'], message: 'Choose a goal' });
       }

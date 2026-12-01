@@ -117,8 +117,9 @@ export async function ingestDocuments({
     const namespace = store.namespace ?? 'mock';
 
     // A process-local mock store is rebuilt on every restart, so checksums
-    // cannot safely skip work in that mode.
-    const canSkip = !force && store.name !== 'memory';
+    // cannot safely skip work in that mode (and it needs no Mongo collection).
+    const persistChecksums = store.name !== 'memory';
+    const canSkip = !force && persistChecksums;
     if (canSkip) {
       const existing = await sources.findOne({
         sourceName: meta.sourceName,
@@ -160,19 +161,21 @@ export async function ingestDocuments({
       }))
     );
 
-    await sources.findOneAndUpdate(
-      { sourceName: meta.sourceName, namespace },
-      {
-        $set: {
-          checksum,
-          embeddingModel: model,
-          dimensions,
-          chunks: count,
-          ingestedAt: new Date()
-        }
-      },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    if (persistChecksums) {
+      await sources.findOneAndUpdate(
+        { sourceName: meta.sourceName, namespace },
+        {
+          $set: {
+            checksum,
+            embeddingModel: model,
+            dimensions,
+            chunks: count,
+            ingestedAt: new Date()
+          }
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    }
 
     total += count;
     results.push({ sourceName: meta.sourceName, chunks: count, skipped: false });
