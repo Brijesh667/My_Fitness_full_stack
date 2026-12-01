@@ -23,7 +23,7 @@ function baseUrlOf(config) {
   return String(config.baseUrl).replace(/\/+$/, '');
 }
 
-async function request(path, body, config) {
+async function request(path, body, config, extraHeaders = {}) {
   assertConfigured(config);
 
   let response;
@@ -33,7 +33,8 @@ async function request(path, body, config) {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.apiKey}`,
-        'User-Agent': config.userAgent
+        'User-Agent': config.userAgent,
+        ...extraHeaders
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(config.timeoutMs)
@@ -75,6 +76,7 @@ export function createOpenCodeProvider(options = {}) {
     model: options.model ?? env.LLM_MODEL,
     embeddingModel: options.embeddingModel ?? env.EMBEDDING_MODEL,
     dimensions: options.dimensions ?? env.EMBEDDING_DIMENSIONS,
+    sessionId: options.sessionId ?? env.OPENCODE_SESSION_ID,
     timeoutMs: options.timeoutMs ?? env.LLM_TIMEOUT_MS,
     fetchImpl: options.fetchImpl ?? fetch,
     userAgent: options.userAgent ?? DEFAULT_USER_AGENT
@@ -115,7 +117,8 @@ export function createOpenCodeProvider(options = {}) {
             { role: 'user', content: user }
           ]
         },
-        config
+        config,
+        { 'x-opencode-session': config.sessionId }
       );
 
       const content = data.choices?.[0]?.message?.content;

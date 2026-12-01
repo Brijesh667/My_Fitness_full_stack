@@ -7,6 +7,7 @@ const baseOptions = {
   model: 'deepseek-v4.1-flash',
   embeddingModel: 'text-embedding-3-small',
   dimensions: 768,
+  sessionId: 'ses_test_session',
   timeoutMs: 5000
 };
 
@@ -61,6 +62,7 @@ describe('OpenCode Go provider', () => {
 
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions');
+    expect(init.headers['x-opencode-session']).toBe('ses_test_session');
     expect(JSON.parse(init.body)).toMatchObject({
       model: 'deepseek-v4.1-flash',
       temperature: 0.2,

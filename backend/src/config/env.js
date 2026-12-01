@@ -28,6 +28,7 @@ const envSchema = z.object({
     .string()
     .url()
     .default('https://opencode.ai/inference/go/openai/v1'),
+  OPENCODE_SESSION_ID: z.string().min(1).default('ses_myfitness_assistant'),
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
   EMBEDDING_DIMENSIONS: z.preprocess(
     (value) => (value === '' || value === undefined ? undefined : Number(value)),
