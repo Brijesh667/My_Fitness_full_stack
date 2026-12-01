@@ -57,36 +57,56 @@ If you do not have Docker, install MongoDB locally or use a hosted URI in
 - `CLOUDINARY_MOCK=true` saves avatars under `backend/uploads/` and serves them at
   `/uploads` outside production.
 - `RAG_MOCK=true` forces deterministic embeddings, an in-memory vector store and a
-  schema-valid mock draft, so no Gemini or Pinecone key is needed.
+  schema-valid mock draft, so no LLM or Pinecone key is needed.
 - `LLM_MODEL` is a `set_me_later` placeholder; `EMBEDDING_MODEL` defaults to
-  `gemini-embedding-001`.
+  `text-embedding-3-small` with 768 dimensions.
 
 To use real services:
 
 1. Set `CLOUDINARY_MOCK=false` and fill the Cloudinary keys.
-2. Set `RAG_MOCK=false`, choose `LLM_PROVIDER=gemini|openai`, add a real
+2. Set `RAG_MOCK=false`, choose `LLM_PROVIDER=opencode|gemini|openai`, add a real
    `LLM_API_KEY`, and set current model names in `LLM_MODEL` /
    `EMBEDDING_MODEL`.
 3. Create the Pinecone index and re-run ingestion so the real embedding provider
    populates the namespace. See **RAG setup** below.
 
-### Google Gemini setup (assistant)
+### OpenCode Go setup (recommended)
 
-Create a key in Google AI Studio and keep it on the server only. The same key is
-used for generation and embeddings:
+OpenCode Go exposes an OpenAI-compatible API for both chat and embeddings. Create
+a personal or service-account API key in the OpenCode Console and keep it on the
+server only:
 
 ```env
 RAG_MOCK=false
+LLM_PROVIDER=opencode
+LLM_API_KEY=oc_sk_your_opencode_go_key
+LLM_MODEL=deepseek-v4.1-flash          # or deepseek-v4-pro
+OPENCODE_BASE_URL=https://opencode.ai/inference/go/openai/v1
+EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_DIMENSIONS=768               # must match the Pinecone index
+RAG_TOP_K=6
+RAG_MIN_SCORE=0.45                     # tune after testing real queries
+PINECONE_API_KEY=your_pinecone_key
+PINECONE_INDEX=myfitness-rag
+PINECONE_NAMESPACE=nutrition-v1
+```
+
+DeepSeek models may require **Global** under OpenCode Console → Settings →
+Privacy → Regions. Go is designed mainly for coding-agent traffic; embeddings are
+explicitly supported for RAG clients, but for a public production chat workload
+consider DeepSeek's direct API.
+
+### Gemini alternative
+
+The original Gemini path still works:
+
+```env
 LLM_PROVIDER=gemini
 LLM_API_KEY=your_google_ai_studio_key
 LLM_MODEL=gemini-3.5-flash-lite        # or another current model your key can use
 EMBEDDING_MODEL=gemini-embedding-001
 EMBEDDING_DIMENSIONS=768               # 768, 1536 or 3072; must match the index
-RAG_TOP_K=6
 RAG_MIN_SCORE=0.55
-PINECONE_API_KEY=your_pinecone_key
-PINECONE_INDEX=myfitness-rag
-PINECONE_NAMESPACE=nutrition-v1
 ```
 
 Restart the backend, add real reports to `backend/src/rag/documents/`, then run
@@ -94,21 +114,21 @@ the ingestion command below. Re-ingest whenever the embedding model or
 dimensions change. Use a **new namespace and index** for a different embedding
 model/dimension; vectors from different models cannot be mixed.
 
-Never commit `.env`, uploads, build output, or secrets. Pinecone and Gemini keys
+Never commit `.env`, uploads, build output, or secrets. Pinecone and LLM keys
 are backend-only and must never appear in `VITE_*` variables or the frontend.
 
 ## RAG setup
 
-The assistant retrieves short guideline chunks from Pinecone, then asks Gemini
-to answer using only those chunks. Every request is stateless: the model gets the
-system rules, the user's stored profile fields, the current request and the
-retrieved chunks. There is no chat history or cross-user data.
+The assistant retrieves short guideline chunks from Pinecone, then asks the
+configured LLM to answer using only those chunks. Every request is stateless: the
+model gets the system rules, the user's stored profile fields, the current
+request and the retrieved chunks. There is no chat history or cross-user data.
 
 1. **Create a Pinecone account and API key.** Add `PINECONE_API_KEY`,
    `PINECONE_INDEX`, `PINECONE_NAMESPACE` and `EMBEDDING_DIMENSIONS` to
    `backend/.env`. Keep `RAG_MOCK=true` while trying the app without keys. Mock
-   vectors are lexical, so keep `RAG_MIN_SCORE=0` in mock mode; use `0.55` or
-   higher once real Gemini embeddings are indexed.
+   vectors are lexical, so keep `RAG_MIN_SCORE=0` in mock mode; tune around
+   `0.45–0.55` after real `text-embedding-3-small` vectors are indexed.
 2. **Create the serverless index once** (idempotent, cosine, dimension from
    `EMBEDDING_DIMENSIONS`, default 768):
 
@@ -160,10 +180,10 @@ retrieved chunks. There is no chat history or cross-user data.
    deployed backend. Run `rag:create-index` once, then `rag:ingest` after adding
    or changing documents.
 
-The owner must manually create the Pinecone account/index, obtain a Gemini API
-key, add real licensed documents with metadata, set the production environment
-variables, and run ingestion against the production namespace. The app does not
-create indexes automatically at startup.
+The owner must manually create the Pinecone account/index, obtain an OpenCode Go
+(or Gemini/OpenAI) API key, add real licensed documents with metadata, set the
+production environment variables, and run ingestion against the production
+namespace. The app does not create indexes automatically at startup.
 
 ## Knowledge base
 
@@ -256,9 +276,9 @@ domain), `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `TRUST_PROXY_HOPS=2`,
 `ENABLE_IP_DEBUG=false`, `CLOUDINARY_MOCK=false`, `CLOUDINARY_CLOUD_NAME`,
 `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_UPLOAD_FOLDER`,
 `RAG_MOCK=false`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`,
-`EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_TOP_K`, `RAG_MIN_SCORE`,
-`PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`, `LLM_TIMEOUT_MS`,
-`APP_TIMEZONE`, `ASSISTANT_DAILY_LIMIT`, `LOGIN_PAIR_LIMIT`,
+`OPENCODE_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_TOP_K`,
+`RAG_MIN_SCORE`, `PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`,
+`LLM_TIMEOUT_MS`, `APP_TIMEZONE`, `ASSISTANT_DAILY_LIMIT`, `LOGIN_PAIR_LIMIT`,
 `LOGIN_IP_LIMIT`, `LOGIN_WINDOW_MINUTES`, `SIGNUP_IP_LIMIT`,
 `SIGNUP_WINDOW_MINUTES`, `GLOBAL_IP_LIMIT`, `GLOBAL_WINDOW_MINUTES`,
 `ALLOW_MOCK_IN_PROD=false`. Render supplies `PORT`; do not hard-code it.
