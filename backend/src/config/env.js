@@ -21,10 +21,14 @@ const envSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().default('dummy_api_secret'),
   CLOUDINARY_UPLOAD_FOLDER: z.string().default('myfitness/avatars'),
   RAG_MOCK: bool('true'),
-  LLM_PROVIDER: z.enum(['gemini', 'openai', 'mock']).default('gemini'),
+  LLM_PROVIDER: z.enum(['gemini', 'openai', 'opencode', 'mock']).default('opencode'),
   LLM_API_KEY: z.string().default('dummy_llm_api_key'),
   LLM_MODEL: z.string().default('set_me_later'),
-  EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
+  OPENCODE_BASE_URL: z
+    .string()
+    .url()
+    .default('https://opencode.ai/inference/go/openai/v1'),
+  EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
   EMBEDDING_DIMENSIONS: z.preprocess(
     (value) => (value === '' || value === undefined ? undefined : Number(value)),
     z.number().int().min(128).max(3072).default(768)

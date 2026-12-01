@@ -60,7 +60,10 @@ export const openaiProvider = {
   async embed(texts) {
     const data = await request('embeddings', {
       model: env.EMBEDDING_MODEL,
-      input: texts
+      input: texts,
+      ...(env.EMBEDDING_MODEL.startsWith('text-embedding-3')
+        ? { dimensions: env.EMBEDDING_DIMENSIONS }
+        : {})
     });
     return (data.data ?? [])
       .sort((a, b) => a.index - b.index)
