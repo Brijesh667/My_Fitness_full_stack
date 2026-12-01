@@ -2,8 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { api, signupUser } from './helpers.js';
 import { chunkText, countTokens } from '../src/rag/chunker.js';
 import { ingestDocuments } from '../src/rag/ingest.js';
-import { vectorStore } from '../src/rag/vectorStore.js';
-import { RagChunk } from '../src/models/RagChunk.js';
+import { memoryVectorStore } from '../src/rag/memoryVectorStore.js';
 import { mockEmbedding, mockProvider } from '../src/llm/mock.js';
 import { runAssistant } from '../src/services/assistantService.js';
 
@@ -15,6 +14,13 @@ const planInput = {
   allergies: ['peanuts'],
   cuisine: 'indian',
   notes: 'quick meals'
+};
+
+const retrievedChunk = {
+  id: 'sample:0',
+  score: 0.92,
+  text: 'Protein supports muscle repair. Include a protein source at regular meals.',
+  sourceName: 'Sample guidance'
 };
 
 describe('chunking and vector search', () => {
@@ -43,27 +49,32 @@ describe('chunking and vector search', () => {
 
 describe('rag assistant', () => {
   beforeEach(async () => {
+    memoryVectorStore.reset();
     await ingestDocuments();
   });
 
   it('ingests idempotently and stores embeddings', async () => {
-    const firstCount = await RagChunk.countDocuments({});
+    const firstCount = await memoryVectorStore.count();
     expect(firstCount).toBeGreaterThan(0);
 
-    const sourceCount = await RagChunk.countDocuments({ sourceName: 'sample-protein.txt' });
+    const sourceCount = (await memoryVectorStore.all()).filter(
+      (chunk) => chunk.metadata.sourceName === 'SAMPLE - Protein basics'
+    ).length;
     expect(sourceCount).toBeGreaterThan(0);
 
     await ingestDocuments();
-    expect(await RagChunk.countDocuments({})).toBe(firstCount);
+    expect(await memoryVectorStore.count()).toBe(firstCount);
 
-    const chunk = await RagChunk.findOne({ sourceName: 'sample-protein.txt' });
+    const chunk = (await memoryVectorStore.all()).find(
+      (entry) => entry.metadata.sourceName === 'SAMPLE - Protein basics'
+    );
     expect(chunk.embedding).toHaveLength(384);
-    expect(chunk.tokenCount).toBeGreaterThan(0);
+    expect(chunk.metadata.text.length).toBeGreaterThan(0);
   });
 
   it('returns the closest chunks in score order', async () => {
     const embedding = await mockProvider.embed(['protein muscle repair']);
-    const results = await vectorStore.search(embedding[0], 2);
+    const results = await memoryVectorStore.search(embedding[0], 2);
 
     expect(results).toHaveLength(2);
     expect(results[0].score).toBeGreaterThanOrEqual(results[1].score);
@@ -89,7 +100,7 @@ describe('rag assistant', () => {
     expect(data.meta.provider).toBe('mock');
 
     for (const citation of data.plan.citations) {
-      expect(await RagChunk.findById(citation.chunkId)).toBeTruthy();
+      expect(await memoryVectorStore.get(citation.chunkId)).toBeTruthy();
     }
   });
 
@@ -105,6 +116,39 @@ describe('rag assistant', () => {
     expect(res.body.data.meal.type).toBe('lunch');
     expect(res.body.data.meal.items.length).toBeGreaterThan(0);
     expect(res.body.data.citations.length).toBeGreaterThan(0);
+  });
+
+  it('supports the weight_gain journey goal', async () => {
+    const { cookie } = await signupUser();
+    const res = await api()
+      .post('/api/diet/assistant/generate')
+      .set('Cookie', cookie)
+      .send({ ...planInput, goal: 'weight_gain' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.mode).toBe('plan');
+    expect(res.body.data.plan.days).toHaveLength(7);
+  });
+
+  it('returns a cited answer for general questions', async () => {
+    const { cookie } = await signupUser();
+    const res = await api()
+      .post('/api/diet/assistant/generate')
+      .set('Cookie', cookie)
+      .send({
+        mode: 'answer',
+        query: 'How much protein should I eat for muscle gain?',
+        goal: 'muscle_gain',
+        dietPreference: 'veg',
+        allergies: []
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.mode).toBe('answer');
+    expect(res.body.data.answer.length).toBeGreaterThan(0);
+    expect(res.body.data.citations.length).toBeGreaterThan(0);
+    expect(res.body.data.disclaimer).toMatch(/not medical advice/i);
+    expect(res.body.data.plan).toBeUndefined();
   });
 
   it('validates the request body', async () => {
@@ -134,6 +178,19 @@ describe('rag assistant', () => {
       .send({ ...planInput, notes: 'x'.repeat(301) });
     expect(longNotes.status).toBe(400);
 
+    const longQuery = await api()
+      .post('/api/diet/assistant/generate')
+      .set('Cookie', cookie)
+      .send({ ...planInput, query: 'x'.repeat(501) });
+    expect(longQuery.status).toBe(400);
+
+    const missingQuestion = await api()
+      .post('/api/diet/assistant/generate')
+      .set('Cookie', cookie)
+      .send({ mode: 'answer', goal: 'maintain', dietPreference: 'veg' });
+    expect(missingQuestion.status).toBe(400);
+    expect(missingQuestion.body.error.fields.query).toBeTruthy();
+
     const unknown = await api()
       .post('/api/diet/assistant/generate')
       .set('Cookie', cookie)
@@ -159,7 +216,12 @@ describe('rag assistant', () => {
       runAssistant(
         { profile: {} },
         planInput,
-        { provider: badProvider, vectorStore: { search: async () => [] }, topK: 2 }
+        {
+          provider: badProvider,
+          vectorStore: { search: async () => [retrievedChunk] },
+          topK: 2,
+          minScore: 0
+        }
       )
     ).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' });
     expect(calls).toBe(2);
@@ -180,10 +242,15 @@ describe('rag assistant', () => {
     const result = await runAssistant(
       { profile: {} },
       planInput,
-      { provider: flaky, vectorStore: { search: async () => [] }, topK: 2 }
+      {
+        provider: flaky,
+        vectorStore: { search: async () => [retrievedChunk] },
+        topK: 2,
+        minScore: 0
+      }
     );
     expect(calls).toBe(2);
     expect(result.plan.days).toHaveLength(7);
-    expect(result.plan.assumptions.join(' ')).toMatch(/knowledge-base/i);
+    expect(result.plan.disclaimer).toMatch(/not medical advice/i);
   });
 });
