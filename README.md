@@ -56,8 +56,10 @@ If you do not have Docker, install MongoDB locally or use a hosted URI in
 - `JWT_SECRET` must be at least 32 characters.
 - `CLOUDINARY_MOCK=true` saves avatars under `backend/uploads/` and serves them at
   `/uploads` outside production.
-- `RAG_MOCK=true` forces deterministic embeddings and a schema-valid mock draft.
-- `LLM_MODEL` and `EMBEDDING_MODEL` are `set_me_later` placeholders.
+- `RAG_MOCK=true` forces deterministic embeddings, an in-memory vector store and a
+  schema-valid mock draft, so no Gemini or Pinecone key is needed.
+- `LLM_MODEL` is a `set_me_later` placeholder; `EMBEDDING_MODEL` defaults to
+  `gemini-embedding-001`.
 
 To use real services:
 
@@ -65,7 +67,8 @@ To use real services:
 2. Set `RAG_MOCK=false`, choose `LLM_PROVIDER=gemini|openai`, add a real
    `LLM_API_KEY`, and set current model names in `LLM_MODEL` /
    `EMBEDDING_MODEL`.
-3. Re-run `npm run ingest` so the new embedding provider populates the store.
+3. Create the Pinecone index and re-run ingestion so the real embedding provider
+   populates the namespace. See **RAG setup** below.
 
 ### Google Gemini setup (assistant)
 
@@ -78,39 +81,102 @@ LLM_PROVIDER=gemini
 LLM_API_KEY=your_google_ai_studio_key
 LLM_MODEL=gemini-3.5-flash-lite        # or another current model your key can use
 EMBEDDING_MODEL=gemini-embedding-001
-EMBEDDING_DIMENSIONS=768               # optional; 768, 1536 or 3072
+EMBEDDING_DIMENSIONS=768               # 768, 1536 or 3072; must match the index
 RAG_TOP_K=6
+RAG_MIN_SCORE=0.55
+PINECONE_API_KEY=your_pinecone_key
+PINECONE_INDEX=myfitness-rag
+PINECONE_NAMESPACE=nutrition-v1
 ```
 
-Restart the backend, add real `.md`/`.txt` reports to
-`backend/src/rag/documents/`, then run `npm run ingest`. Embedding dimensions are
-not hard-coded in the app: mock embeddings are 384-dimensional, while the real
-provider returns what `EMBEDDING_DIMENSIONS` asks for (or the model default).
-Re-ingest whenever the embedding model or dimensions change, otherwise stored
-chunks and query vectors will not match.
+Restart the backend, add real reports to `backend/src/rag/documents/`, then run
+the ingestion command below. Re-ingest whenever the embedding model or
+dimensions change. Use a **new namespace and index** for a different embedding
+model/dimension; vectors from different models cannot be mixed.
 
-There is **no Pinecone key** in this app. Retrieval uses cosine similarity over
-`RagChunk` documents in MongoDB. A Pinecone (or Atlas Vector Search) adapter
-would require a new vector-store implementation.
+Never commit `.env`, uploads, build output, or secrets. Pinecone and Gemini keys
+are backend-only and must never appear in `VITE_*` variables or the frontend.
 
-Never commit `.env`, uploads, build output, or secrets.
+## RAG setup
+
+The assistant retrieves short guideline chunks from Pinecone, then asks Gemini
+to answer using only those chunks. Every request is stateless: the model gets the
+system rules, the user's stored profile fields, the current request and the
+retrieved chunks. There is no chat history or cross-user data.
+
+1. **Create a Pinecone account and API key.** Add `PINECONE_API_KEY`,
+   `PINECONE_INDEX`, `PINECONE_NAMESPACE` and `EMBEDDING_DIMENSIONS` to
+   `backend/.env`. Keep `RAG_MOCK=true` while trying the app without keys. Mock
+   vectors are lexical, so keep `RAG_MIN_SCORE=0` in mock mode; use `0.55` or
+   higher once real Gemini embeddings are indexed.
+2. **Create the serverless index once** (idempotent, cosine, dimension from
+   `EMBEDDING_DIMENSIONS`, default 768):
+
+   ```bash
+   cd backend
+   npm run rag:create-index
+   ```
+
+3. **Add documents and metadata.** Put legally obtained `.txt` files in
+   `src/rag/documents/`. Every `<name>.txt` needs a sibling
+   `<name>.meta.json`:
+
+   ```json
+   {
+     "sourceName": "WHO - Healthy diet",
+     "sourceUrl": "https://www.who.int/...",
+     "year": 2025,
+     "topic": "general",
+     "dietType": "any",
+     "license": "Link to the permission or licence for redistribution"
+   }
+   ```
+
+   `topic` is one of `fat_loss | muscle_gain | weight_gain | maintain |
+   strength | general`; `dietType` is `veg | non_veg | vegan | any`. Retrieval
+   filters to the user's goal plus `general`. Do not commit copyrighted text
+   without permission; `.gitignore` tracks only the synthetic `sample-*` files.
+
+4. **Ingest** (chunks of ~500 words with 80-word overlap, embeddings in batches
+   of 100, deterministic IDs so re-runs are idempotent):
+
+   ```bash
+   npm run rag:ingest
+   ```
+
+   Unchanged sources are skipped using checksums in MongoDB `rag_sources`.
+   The log prints chunk counts per source.
+
+5. **Test locally** with `RAG_MOCK=true` (no keys) or with real keys:
+
+   ```bash
+   npm test        # backend suite, mock provider, no network
+   ```
+
+6. **Production**: create the index and run ingest from a machine with the same
+   `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `PINECONE_NAMESPACE` and keys as the
+   deployed backend. Run `rag:create-index` once, then `rag:ingest` after adding
+   or changing documents.
+
+The owner must manually create the Pinecone account/index, obtain a Gemini API
+key, add real licensed documents with metadata, set the production environment
+variables, and run ingestion against the production namespace. The app does not
+create indexes automatically at startup.
 
 ## Knowledge base
 
-Put legally obtained `.md`/`.txt` reports in `backend/src/rag/documents/`, then:
-
-```bash
-npm run ingest
-```
-
-PDFs must be converted to text first. The repository includes three clearly
-marked `SAMPLE – replace with real reports` text notes so the pipeline is
-testable. Recommended sources to add yourself: WHO healthy-diet guidance,
-ICMR-NIN Dietary Guidelines for Indians, FAO/WHO protein and energy reports, and
-ACSM/ISSN sports-nutrition position statements. Do not add copyrighted material
-you are not allowed to store. The generation flow cites retrieved chunks and
-always adds a disclaimer. The assistant is limited to five generations per user per calendar
-day (Asia/Kolkata default); usage is exposed at `/api/diet/assistant/usage`.
+Put legally obtained `.txt` reports in `backend/src/rag/documents/` with their
+`.meta.json` siblings, then run `npm run ingest`. PDFs must be converted to text
+first. The repository includes three clearly marked `SAMPLE – replace with real
+reports` notes with metadata so the pipeline is testable. Recommended sources:
+WHO healthy-diet guidance, ICMR-NIN Dietary Guidelines for Indians, FAO/WHO
+protein and energy reports, and ACSM/ISSN sports-nutrition position statements.
+Do not add copyrighted material you are not allowed to store. The generation
+flow cites only retrieved chunks and always adds a disclaimer. If no chunk
+passes `RAG_MIN_SCORE`, the assistant returns conservative general guidance and
+states that guideline context was insufficient instead of answering freely.
+The assistant is limited to five generations per user per calendar day
+(Asia/Kolkata default); usage is exposed at `/api/diet/assistant/usage`.
 
 ## Scripts
 
@@ -122,7 +188,8 @@ day (Asia/Kolkata default); usage is exposed at `/api/diet/assistant/usage`.
 | `npm test` | backend suite on an in-memory MongoDB |
 | `npm run lint` | backend ESLint |
 | `npm run seed` | seeds the exercise library |
-| `npm run ingest` | re-chunks and embeds the knowledge base |
+| `npm run ingest` | re-chunks and embeds the knowledge base into Pinecone |
+| `npm run rag:create-index` | creates the Pinecone serverless index if missing |
 | `npm run install:all` | installs both app dependencies |
 | `npm run verify:proxy` | builds the frontend, proxies `/api` to the backend and runs smoke + E2E through one origin |
 
@@ -131,12 +198,12 @@ day (Asia/Kolkata default); usage is exposed at `/api/diet/assistant/usage`.
 ```
 backend/
   src/config/       env validation, database, Cloudinary
-  src/models/       User, Exercise, WeeklyPlan, WorkoutSession, DietPlan, DietLog, RagChunk
+  src/models/       User, Exercise, WeeklyPlan, WorkoutSession, DietPlan, DietLog, RagSource
   src/validators/   zod request schemas
   src/middleware/   auth, validation, errors, rate limits, upload
   src/routes/       auth, profile, exercises, plan, sessions, analytics, diet, assistant
-  src/services/     business logic + RAG/LLM adapters
-  src/rag/          chunker, ingest, vector store, prompts, documents
+  src/services/     business logic + RAG/LLM adapters and safety checks
+  src/rag/          chunker, ingest, Pinecone/memory stores, prompts, documents
   src/seed/         exercise library data and runner
   tests/            API and service tests
 frontend/
@@ -187,7 +254,8 @@ domain), `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `TRUST_PROXY_HOPS=2`,
 `ENABLE_IP_DEBUG=false`, `CLOUDINARY_MOCK=false`, `CLOUDINARY_CLOUD_NAME`,
 `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_UPLOAD_FOLDER`,
 `RAG_MOCK=false`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`,
-`EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_TOP_K`, `LLM_TIMEOUT_MS`,
+`EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_TOP_K`, `RAG_MIN_SCORE`,
+`PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`, `LLM_TIMEOUT_MS`,
 `APP_TIMEZONE`, `ASSISTANT_DAILY_LIMIT`, `LOGIN_PAIR_LIMIT`,
 `LOGIN_IP_LIMIT`, `LOGIN_WINDOW_MINUTES`, `SIGNUP_IP_LIMIT`,
 `SIGNUP_WINDOW_MINUTES`, `GLOBAL_IP_LIMIT`, `GLOBAL_WINDOW_MINUTES`,
@@ -219,10 +287,12 @@ From a machine that can reach production Atlas and with production env values:
 ```bash
 cd backend
 MONGODB_URI='<production-uri>' npm run seed:exercises
+MONGODB_URI='<production-uri>' npm run rag:create-index
 MONGODB_URI='<production-uri>' npm run rag:ingest
 ```
 
-Both are idempotent. Use the same embedding model/dimensions as Render.
+All three are idempotent. Use the same embedding model, dimensions, Pinecone
+index and namespace as Render.
 
 ### Post-deploy checks
 

@@ -12,6 +12,7 @@
     "lint": "npm --prefix backend run lint",
     "seed": "npm --prefix backend run seed:exercises",
     "ingest": "npm --prefix backend run rag:ingest",
+    "rag:create-index": "npm --prefix backend run rag:create-index",
     "verify": "node scripts/verify.mjs",
     "smoke:api": "npm --prefix backend run smoke:api",
     "smoke:cleanup": "npm --prefix backend run smoke:cleanup",
