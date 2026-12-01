@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "seed:exercises": "node src/seed/run.js",
     "rag:ingest": "node src/rag/ingest.js",
+    "rag:create-index": "node src/rag/createIndex.js",
     "smoke:api": "node scripts/smoke-api.mjs",
     "smoke:cleanup": "node scripts/cleanup-smoke.mjs",
     "drop:legacy-indexes": "node scripts/drop-legacy-indexes.mjs"
