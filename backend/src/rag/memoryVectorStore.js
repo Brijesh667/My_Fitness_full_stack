@@ -90,8 +90,7 @@ export function createMemoryVectorStore() {
           id: record.id,
           score: cosine(embedding, record.embedding),
           text: record.metadata.text,
-          sourceName: record.metadata.sourceName,
-          metadata: record.metadata
+          sourceName: record.metadata.sourceName
         }))
         .sort((a, b) => b.score - a.score)
         .slice(0, topK);
@@ -99,6 +98,14 @@ export function createMemoryVectorStore() {
 
     async count() {
       return records.size;
+    },
+
+    async countBySource(sourceName) {
+      let count = 0;
+      for (const record of records.values()) {
+        if (record.metadata.sourceName === sourceName) count += 1;
+      }
+      return count;
     },
 
     // Test/development helpers. The production store has no equivalent.

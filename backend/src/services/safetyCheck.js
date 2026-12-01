@@ -219,7 +219,9 @@ export function checkDietPreference(dietPreference, items = []) {
     const keyword = [...forbidden].find((term) =>
       new RegExp(`(^|\\s)${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`, 'i').test(itemText)
     );
-    if (keyword) hits.push({ item: item.name, preference, matched: keyword });
+    if (keyword && !isPlantLookalike(item.name, keyword)) {
+      hits.push({ item: item.name, preference, matched: keyword });
+    }
   }
   return hits;
 }

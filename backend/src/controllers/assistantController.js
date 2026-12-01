@@ -6,7 +6,8 @@ const REFUNDABLE_CODES = new Set([
   'AI_PROVIDER_ERROR',
   'AI_INVALID_OUTPUT',
   'AI_SAFETY_BLOCKED',
-  'LLM_NOT_CONFIGURED'
+  'LLM_NOT_CONFIGURED',
+  'VECTOR_STORE_NOT_CONFIGURED'
 ]);
 
 export const generateHandler = asyncHandler(async (req, res) => {

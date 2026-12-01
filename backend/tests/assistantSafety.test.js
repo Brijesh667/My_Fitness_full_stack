@@ -114,6 +114,32 @@ describe('assistant safety retries', () => {
 });
 
 describe('assistant citations and answer mode', () => {
+  it('passes only the system prompt and user message to the provider', async () => {
+    let received;
+    const provider = {
+      name: 'test',
+      embed: async () => [[1, 0, 0]],
+      generate: async (args) => {
+        received = args;
+        return mockProvider.generate({ user: args.user });
+      }
+    };
+
+    await runAssistant({ profile: {} }, input, {
+      provider,
+      vectorStore: storeWith(),
+      topK: 2,
+      minScore: 0
+    });
+
+    expect(Object.keys(received).sort()).toEqual(['system', 'user']);
+    expect(received.system).toBeTruthy();
+    expect(received.user).toContain('USER_PROFILE:');
+    expect(received.user).toContain('USER_QUERY:');
+    expect(received.user).toContain('RETRIEVED_CONTEXT:');
+    expect(received.user.toLowerCase()).not.toContain('history');
+  });
+
   it('replaces model citations with retrieved chunk citations', async () => {
     const { provider } = providerWith((output) => {
       output.citations = [{ source: 'Invented source', chunkId: 'invented:99' }];

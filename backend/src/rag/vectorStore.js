@@ -77,8 +77,7 @@ function toSearchResult(match) {
     id: match.id,
     score: Number(match.score ?? 0),
     text: String(metadata.text ?? ''),
-    sourceName: String(metadata.sourceName ?? 'knowledge base'),
-    metadata
+    sourceName: String(metadata.sourceName ?? 'knowledge base')
   };
 }
 

@@ -46,9 +46,10 @@ async function readMeta(dir, filename) {
     throw new Error(`Metadata file "${metaPath}" is not valid JSON.`);
   }
 
-  const missing = ['sourceName', 'sourceUrl', 'year', 'topic', 'dietType', 'license'].filter(
+  const missing = ['sourceName', 'sourceUrl', 'year', 'topic', 'dietType'].filter(
     (key) => meta[key] === undefined || meta[key] === ''
   );
+  if (meta.license === undefined && meta.licenseNote === undefined) missing.push('license');
   if (missing.length) {
     throw new Error(`Metadata for "${filename}" is missing: ${missing.join(', ')}.`);
   }
@@ -69,7 +70,7 @@ async function readMeta(dir, filename) {
     year,
     topic: meta.topic,
     dietType: meta.dietType,
-    license: String(meta.license).trim()
+    license: String(meta.license ?? meta.licenseNote).trim()
   };
 }
 
@@ -116,20 +117,23 @@ export async function ingestDocuments({
     const model = provider.embeddingModel ?? env.EMBEDDING_MODEL;
     const namespace = store.namespace ?? 'mock';
 
-    // A process-local mock store is rebuilt on every restart, so checksums
-    // cannot safely skip work in that mode (and it needs no Mongo collection).
-    const persistChecksums = store.name !== 'memory';
-    const canSkip = !force && persistChecksums;
+    // Checksums avoid re-embedding unchanged sources. A process-local store is
+    // also checked for the source's chunks, because it is rebuilt on restart.
+    const canSkip = !force;
     if (canSkip) {
       const existing = await sources.findOne({
         sourceName: meta.sourceName,
         namespace
       });
+      const storeHasChunks =
+        typeof store.countBySource !== 'function' ||
+        (await store.countBySource(meta.sourceName)) === existing?.chunks;
       if (
         existing &&
         existing.checksum === checksum &&
         existing.embeddingModel === model &&
-        existing.dimensions === dimensions
+        existing.dimensions === dimensions &&
+        storeHasChunks
       ) {
         skipped += 1;
         results.push({ sourceName: meta.sourceName, chunks: existing.chunks, skipped: true });
@@ -161,21 +165,19 @@ export async function ingestDocuments({
       }))
     );
 
-    if (persistChecksums) {
-      await sources.findOneAndUpdate(
-        { sourceName: meta.sourceName, namespace },
-        {
-          $set: {
-            checksum,
-            embeddingModel: model,
-            dimensions,
-            chunks: count,
-            ingestedAt: new Date()
-          }
-        },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-      );
-    }
+    await sources.findOneAndUpdate(
+      { sourceName: meta.sourceName, namespace },
+      {
+        $set: {
+          checksum,
+          embeddingModel: model,
+          dimensions,
+          chunks: count,
+          ingestedAt: new Date()
+        }
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
 
     total += count;
     results.push({ sourceName: meta.sourceName, chunks: count, skipped: false });

@@ -13,6 +13,17 @@ async function start() {
   } catch (error) {
     logger.error({ err: error }, 'failed to connect to the database');
     server.close(() => process.exit(1));
+    return;
+  }
+
+  if (env.RAG_MOCK) {
+    try {
+      // The mock vector store lives in this process, so seed it on boot.
+      const { ingestDocuments } = await import('./rag/ingest.js');
+      await ingestDocuments();
+    } catch (error) {
+      logger.warn({ err: error }, 'mock knowledge-base seeding failed');
+    }
   }
 }
 

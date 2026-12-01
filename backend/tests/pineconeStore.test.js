@@ -132,8 +132,7 @@ describe('Pinecone vector store', () => {
         id: 'who-guidelines.txt:4',
         score: 0.83,
         text: 'Protein guidance',
-        sourceName: 'WHO',
-        metadata: { sourceName: 'WHO', text: 'Protein guidance', topic: 'general' }
+        sourceName: 'WHO'
       }
     ]);
   });

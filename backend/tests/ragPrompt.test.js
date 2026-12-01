@@ -107,7 +107,7 @@ describe('RAG prompt builder', () => {
       user
     );
 
-    expect(query).toBe('How much protein? muscle_gain veg dairy');
+    expect(query).toBe('How much protein? muscle_gain veg dairy peanut');
     expect(query.length).toBeLessThanOrEqual(1200);
   });
 });

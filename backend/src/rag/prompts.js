@@ -5,7 +5,7 @@ export const SAFE_FALLBACK_ANSWER =
   'I could not find enough trusted guideline context to answer this safely. In general, choose regular meals built around vegetables, a protein source and a moderate serving of whole grains; drink water across the day; and avoid crash diets, very low calorie intakes or extreme training targets. Adjust portions gradually and ask a qualified professional for personal advice.';
 
 export const SYSTEM_PROMPT = `You are a careful nutrition and training information assistant inside a fitness tracking app.
-You help with fat loss, muscle gain, weight gain, maintenance and strength.
+You help with these goals: fat_loss, muscle_gain, weight_gain, maintain and strength.
 
 GROUNDING
 - Use ONLY the RETRIEVED_CONTEXT for nutrition, supplement and training guidance.
@@ -138,13 +138,14 @@ function requestData(input) {
 
 export function buildQuery(input, user) {
   const profile = sanitizeProfile(user);
+  const allergies = [
+    ...new Set([...(input.allergies ?? []), ...(profile.allergies ?? [])])
+  ];
   return [
     input.query,
     input.goal ?? profile.goal,
     input.dietPreference ?? profile.dietPreference,
-    ...(input.allergies ?? profile.allergies ?? []),
-    input.cuisine,
-    input.notes
+    ...allergies
   ]
     .filter(Boolean)
     .join(' ')
@@ -158,7 +159,7 @@ export function buildPrompt({ input, user, chunks, mode }) {
     ? chunks
         .map(
           (chunk) =>
-            `chunkId="${chunk.id}" source="${chunk.sourceName ?? 'knowledge base'}"\n${chunk.text}`
+            `chunkId="${chunk.id ?? chunk._id}" source="${chunk.sourceName ?? 'knowledge base'}"\n${chunk.text}`
         )
         .join('\n\n')
     : 'NO_CONTEXT_RETRIEVED';

@@ -7,7 +7,6 @@ import {
   SYSTEM_PROMPT,
   buildPrompt,
   buildQuery,
-  responseShape,
   sanitizeProfile
 } from '../rag/prompts.js';
 import { getVectorStore } from '../rag/store.js';
@@ -51,7 +50,7 @@ function retrievedCitations(chunks) {
   const citations = [];
 
   for (const chunk of chunks) {
-    const chunkId = String(chunk.id ?? '');
+    const chunkId = String(chunk.id ?? chunk._id ?? '');
     if (!chunkId || seen.has(chunkId)) continue;
     seen.add(chunkId);
     citations.push({ source: chunk.sourceName ?? 'knowledge base', chunkId });
@@ -85,14 +84,17 @@ async function generateValidated({ provider, schema, prompt, mode, input, profil
   let currentPrompt = prompt;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const startedAt = Date.now();
-    const output = await provider.generate({
-      system: SYSTEM_PROMPT,
-      user: currentPrompt,
-      jsonSchema: responseShape(mode)
-    });
-    stats.providerLatencyMs += Date.now() - startedAt;
     stats.providerCalls += 1;
+    const startedAt = Date.now();
+    let output;
+    try {
+      output = await provider.generate({
+        system: SYSTEM_PROMPT,
+        user: currentPrompt
+      });
+    } finally {
+      stats.providerLatencyMs += Date.now() - startedAt;
+    }
 
     const parsed = parseJsonText(output);
     const result = schema.safeParse(parsed);
@@ -163,6 +165,7 @@ export async function runAssistant(user, input, deps = {}) {
   const stats = {
     providerCalls: 0,
     providerLatencyMs: 0,
+    embeddingLatencyMs: 0,
     validationRetries: 0,
     safetyRetries: 0,
     safety: { allergens: 0, diet: 0, warnings: 0 }
@@ -170,7 +173,9 @@ export async function runAssistant(user, input, deps = {}) {
 
   try {
     const queryText = buildQuery(input, user);
+    const embedStartedAt = Date.now();
     const embedding = await provider.embed([queryText], { taskType: 'RETRIEVAL_QUERY' });
+    stats.embeddingLatencyMs = Date.now() - embedStartedAt;
     const fetchK = deps.fetchK ?? Math.max(topK * 2, topK);
     const matches = await store.search(embedding[0] ?? [], fetchK, topicFilter(goal));
     const chunks = matches.filter((chunk) => chunk.score >= minScore).slice(0, topK);
@@ -191,6 +196,7 @@ export async function runAssistant(user, input, deps = {}) {
         retrievedScores: [],
         droppedByThreshold,
         providerLatencyMs: stats.providerLatencyMs,
+        embeddingLatencyMs: stats.embeddingLatencyMs,
         providerCalls: stats.providerCalls,
         validationRetries: stats.validationRetries,
         safetyRetries: stats.safetyRetries,
@@ -226,10 +232,11 @@ export async function runAssistant(user, input, deps = {}) {
     logResult({
       userId,
       mode,
-      retrievedChunkIds: chunks.map((chunk) => chunk.id),
+      retrievedChunkIds: chunks.map((chunk) => chunk.id ?? chunk._id),
       retrievedScores: chunks.map((chunk) => Number(Number(chunk.score).toFixed(4))),
       droppedByThreshold,
       providerLatencyMs: stats.providerLatencyMs,
+      embeddingLatencyMs: stats.embeddingLatencyMs,
       providerCalls: stats.providerCalls,
       validationRetries: stats.validationRetries,
       safetyRetries: stats.safetyRetries,
@@ -282,6 +289,7 @@ export async function runAssistant(user, input, deps = {}) {
         code: error.code ?? 'UNKNOWN',
         providerCalls: stats.providerCalls,
         providerLatencyMs: stats.providerLatencyMs,
+        embeddingLatencyMs: stats.embeddingLatencyMs,
         validationRetries: stats.validationRetries,
         safetyRetries: stats.safetyRetries,
         safety: stats.safety,
