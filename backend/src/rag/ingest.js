@@ -1,55 +1,189 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { getLlmProvider } from '../llm/index.js';
+import { env } from '../config/env.js';
 import { countTokens, chunkText } from './chunker.js';
-import { vectorStore } from './vectorStore.js';
+import { getVectorStore } from './store.js';
+import { RagSource } from '../models/RagSource.js';
 import { logger } from '../utils/logger.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DOCUMENTS_DIR = path.join(HERE, 'documents');
 
-const SUPPORTED = new Set(['.md', '.txt']);
+const TOPICS = new Set(['fat_loss', 'muscle_gain', 'weight_gain', 'maintain', 'strength', 'general']);
+const DIET_TYPES = new Set(['veg', 'non_veg', 'vegan', 'any']);
+const EMBED_BATCH_SIZE = 100;
 
-export async function ingestDocuments({ dir = DOCUMENTS_DIR, provider = getLlmProvider() } = {}) {
+function checksumOf(text, meta) {
+  return crypto
+    .createHash('sha256')
+    .update(text)
+    .update('\n')
+    .update(JSON.stringify(meta))
+    .digest('hex');
+}
+
+async function readMeta(dir, filename) {
+  const metaPath = path.join(dir, `${path.basename(filename, path.extname(filename))}.meta.json`);
+  let raw;
+  try {
+    raw = await fs.readFile(metaPath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new Error(
+        `Missing metadata for "${filename}". Add "${path.basename(metaPath)}" next to the document.`
+      );
+    }
+    throw error;
+  }
+
+  let meta;
+  try {
+    meta = JSON.parse(raw);
+  } catch {
+    throw new Error(`Metadata file "${metaPath}" is not valid JSON.`);
+  }
+
+  const missing = ['sourceName', 'sourceUrl', 'year', 'topic', 'dietType', 'license'].filter(
+    (key) => meta[key] === undefined || meta[key] === ''
+  );
+  if (missing.length) {
+    throw new Error(`Metadata for "${filename}" is missing: ${missing.join(', ')}.`);
+  }
+  if (!TOPICS.has(meta.topic)) {
+    throw new Error(`Metadata for "${filename}" has unsupported topic "${meta.topic}".`);
+  }
+  if (!DIET_TYPES.has(meta.dietType)) {
+    throw new Error(`Metadata for "${filename}" has unsupported dietType "${meta.dietType}".`);
+  }
+  const year = Number(meta.year);
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+    throw new Error(`Metadata for "${filename}" needs a four-digit year.`);
+  }
+
+  return {
+    sourceName: String(meta.sourceName).trim(),
+    sourceUrl: String(meta.sourceUrl).trim(),
+    year,
+    topic: meta.topic,
+    dietType: meta.dietType,
+    license: String(meta.license).trim()
+  };
+}
+
+async function embedAll(provider, pieces) {
+  const embeddings = [];
+  for (let start = 0; start < pieces.length; start += EMBED_BATCH_SIZE) {
+    const batch = pieces.slice(start, start + EMBED_BATCH_SIZE);
+    const vectors = await provider.embed(batch, { taskType: 'RETRIEVAL_DOCUMENT' });
+    if (!Array.isArray(vectors) || vectors.length !== batch.length) {
+      throw new Error('Embedding provider returned an unexpected number of vectors.');
+    }
+    embeddings.push(...vectors);
+  }
+  return embeddings;
+}
+
+/**
+ * Chunk and embed every .txt document in the knowledge-base folder.
+ * A sibling <name>.meta.json is mandatory for each document.
+ */
+export async function ingestDocuments({
+  dir = DOCUMENTS_DIR,
+  provider = getLlmProvider(),
+  store = getVectorStore(),
+  sources = RagSource,
+  force = false
+} = {}) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   const files = entries
-    .filter((entry) => entry.isFile() && SUPPORTED.has(path.extname(entry.name).toLowerCase()))
-    .filter((entry) => entry.name.toLowerCase() !== 'readme.md')
+    .filter((entry) => entry.isFile() && path.extname(entry.name).toLowerCase() === '.txt')
     .map((entry) => entry.name)
     .sort();
 
-  const sources = [];
+  const results = [];
   let total = 0;
+  let skipped = 0;
 
   for (const filename of files) {
     const fullPath = path.join(dir, filename);
     const text = await fs.readFile(fullPath, 'utf8');
-    await vectorStore.removeBySource(filename);
+    const meta = await readMeta(dir, filename);
+    const checksum = checksumOf(text, meta);
+    const dimensions = env.EMBEDDING_DIMENSIONS;
+    const model = provider.embeddingModel ?? env.EMBEDDING_MODEL;
+    const namespace = store.namespace ?? 'mock';
 
-    const pieces = chunkText(text, { maxTokens: 500, overlap: 80 });
-    if (pieces.length === 0) {
-      sources.push({ sourceName: filename, chunks: 0 });
-      continue;
+    // A process-local mock store is rebuilt on every restart, so checksums
+    // cannot safely skip work in that mode.
+    const canSkip = !force && store.name !== 'memory';
+    if (canSkip) {
+      const existing = await sources.findOne({
+        sourceName: meta.sourceName,
+        namespace
+      });
+      if (
+        existing &&
+        existing.checksum === checksum &&
+        existing.embeddingModel === model &&
+        existing.dimensions === dimensions
+      ) {
+        skipped += 1;
+        results.push({ sourceName: meta.sourceName, chunks: existing.chunks, skipped: true });
+        logger.info(
+          { sourceName: meta.sourceName, chunks: existing.chunks, skipped: true },
+          'rag source unchanged'
+        );
+        continue;
+      }
     }
 
-    const embeddings = await provider.embed(pieces);
-    await vectorStore.upsert(
-      pieces.map((piece, index) => ({
-        sourceName: filename,
-        sourceDoc: path.relative(dir, fullPath),
+    const pieces = chunkText(text, { maxTokens: 500, overlap: 80 });
+    const embeddings = await embedAll(provider, pieces);
+
+    // Replace only after embedding succeeds, so a provider failure never
+    // removes the previous copy from the index.
+    await store.deleteBySource(meta.sourceName);
+    const count = await store.upsert(
+      pieces.map((piece, chunkIndex) => ({
+        sourceName: meta.sourceName,
+        sourceUrl: meta.sourceUrl,
+        year: meta.year,
+        topic: meta.topic,
+        dietType: meta.dietType,
         text: piece,
-        embedding: embeddings[index] ?? [],
-        tokenCount: countTokens(piece)
+        chunkIndex,
+        tokenCount: countTokens(piece),
+        embedding: embeddings[chunkIndex]
       }))
     );
 
-    total += pieces.length;
-    sources.push({ sourceName: filename, chunks: pieces.length });
+    await sources.findOneAndUpdate(
+      { sourceName: meta.sourceName, namespace },
+      {
+        $set: {
+          checksum,
+          embeddingModel: model,
+          dimensions,
+          chunks: count,
+          ingestedAt: new Date()
+        }
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+
+    total += count;
+    results.push({ sourceName: meta.sourceName, chunks: count, skipped: false });
+    logger.info(
+      { sourceName: meta.sourceName, chunks: count, topic: meta.topic, skipped: false },
+      'rag source ingested'
+    );
   }
 
-  logger.info({ sources, total }, 'rag documents ingested');
-  return { total, sources };
+  logger.info({ sources: results, total, skipped }, 'rag documents ingested');
+  return { total, skipped, sources: results };
 }
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

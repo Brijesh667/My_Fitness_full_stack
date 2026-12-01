@@ -8,6 +8,12 @@ backend/uploads
 *.log
 .DS_Store
 
+# RAG knowledge base: track only the synthetic samples.
+# Add real reports locally; only commit them when their licence allows redistribution.
+backend/src/rag/documents/*
+!backend/src/rag/documents/sample-*.txt
+!backend/src/rag/documents/sample-*.meta.json
+
 frontend/test-results
 frontend/playwright-report
 frontend/blob-report
