@@ -37,7 +37,7 @@ cp frontend/.env.example frontend/.env
 docker run --rm -d --name myfitness-mongo -p 27017:27017 mongo:7
 
 npm run seed                # 70 library exercises (idempotent)
-npm run ingest              # chunk and embed the sample knowledge base
+npm run ingest              # seed real embeddings into Pinecone (not needed in mock mode)
 npm run dev                 # API :5000 + web :5173
 ```
 
@@ -147,10 +147,12 @@ retrieved chunks. There is no chat history or cross-user data.
    Unchanged sources are skipped using checksums in MongoDB `rag_sources`.
    The log prints chunk counts per source.
 
-5. **Test locally** with `RAG_MOCK=true` (no keys) or with real keys:
+5. **Test locally** with `RAG_MOCK=true` (no keys). The API seeds the sample
+   documents into its in-process vector store on boot, so the assistant works
+   immediately. Run the backend suite with:
 
    ```bash
-   npm test        # backend suite, mock provider, no network
+   npm test        # mock provider and in-memory store, no network
    ```
 
 6. **Production**: create the index and run ingest from a machine with the same
