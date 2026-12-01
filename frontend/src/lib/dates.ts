@@ -69,6 +69,7 @@ export type Unit = (typeof UNITS)[number];
 export const GOAL_LABELS: Record<string, string> = {
   fat_loss: 'Fat loss',
   muscle_gain: 'Muscle gain',
+  weight_gain: 'Weight gain',
   maintain: 'Maintain',
   strength: 'Strength'
 };

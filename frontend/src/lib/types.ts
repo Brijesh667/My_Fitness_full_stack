@@ -5,9 +5,10 @@ export interface Profile {
   gender?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
   heightCm?: number;
   weightKg?: number;
-  goal?: 'fat_loss' | 'muscle_gain' | 'maintain' | 'strength';
+  goal?: 'fat_loss' | 'muscle_gain' | 'weight_gain' | 'maintain' | 'strength';
   experience?: 'beginner' | 'intermediate' | 'advanced';
   dietPreference?: 'veg' | 'non_veg' | 'eggetarian' | 'vegan';
+  allergies?: string[];
 }
 
 export interface User {
@@ -201,7 +202,7 @@ export interface DietDay {
 export interface DietPlan {
   _id: string;
   name: string;
-  goal: 'fat_loss' | 'muscle_gain' | 'maintain' | 'strength';
+  goal: 'fat_loss' | 'muscle_gain' | 'weight_gain' | 'maintain' | 'strength';
   dailyTargets: { calories: number; proteinG: number; carbsG: number; fatG: number };
   days: DietDay[];
   source: 'manual' | 'ai';
@@ -231,7 +232,7 @@ export interface DietLogResponse {
 }
 
 export interface AssistantResult {
-  mode: 'plan' | 'meal';
+  mode: 'plan' | 'meal' | 'answer';
   plan?: {
     summary: string;
     assumptions: string[];
@@ -242,9 +243,17 @@ export interface AssistantResult {
     disclaimer: string;
   };
   meal?: DietMeal;
+  answer?: string;
   assumptions?: string[];
   warnings?: string[];
   citations?: { source: string; chunkId: string }[];
   disclaimer?: string;
-  meta: { chunks: number; provider: string };
+  meta: {
+    chunks: number;
+    provider: string;
+    topK?: number;
+    minScore?: number;
+    droppedByThreshold?: number;
+    fallback?: string;
+  };
 }

@@ -49,7 +49,8 @@ export default function ProfilePage() {
       weightKg: user?.profile?.weightKg,
       goal: user?.profile?.goal,
       experience: user?.profile?.experience,
-      dietPreference: user?.profile?.dietPreference
+      dietPreference: user?.profile?.dietPreference,
+      allergiesText: user?.profile?.allergies?.join(', ') ?? ''
     }
   });
 
@@ -68,7 +69,12 @@ export default function ProfilePage() {
           weightKg: values.weightKg,
           goal: values.goal,
           experience: values.experience,
-          dietPreference: values.dietPreference
+          dietPreference: values.dietPreference,
+          allergies: (values.allergiesText ?? '')
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean)
+            .slice(0, 10)
         }
       },
       {
@@ -298,6 +304,20 @@ export default function ProfilePage() {
                       </option>
                     ))}
                   </Select>
+                </Field>
+
+                <Field
+                  label="Allergies"
+                  htmlFor="profile-allergies"
+                  error={errors.allergiesText?.message}
+                  hint="Comma separated; used to keep assistant suggestions safe."
+                >
+                  <Input
+                    id="profile-allergies"
+                    placeholder="peanuts, dairy"
+                    maxLength={300}
+                    {...register('allergiesText')}
+                  />
                 </Field>
               </div>
 

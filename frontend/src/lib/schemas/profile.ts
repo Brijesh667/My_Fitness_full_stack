@@ -20,7 +20,7 @@ export const profileFormSchema = z.object({
   weightKg: optionalNumber(20, 400, 'Enter a weight between 20 and 400 kg'),
   goal: z.preprocess(
     (value) => (value === '' ? undefined : value),
-    z.enum(['fat_loss', 'muscle_gain', 'maintain', 'strength']).optional()
+    z.enum(['fat_loss', 'muscle_gain', 'weight_gain', 'maintain', 'strength']).optional()
   ),
   experience: z.preprocess(
     (value) => (value === '' ? undefined : value),
@@ -29,7 +29,8 @@ export const profileFormSchema = z.object({
   dietPreference: z.preprocess(
     (value) => (value === '' ? undefined : value),
     z.enum(['veg', 'non_veg', 'eggetarian', 'vegan']).optional()
-  )
+  ),
+  allergiesText: z.string().trim().max(300, 'Keep allergies under 300 characters').optional()
 });
 
 export type ProfileFormValues = z.infer<typeof profileFormSchema>;

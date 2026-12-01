@@ -87,6 +87,7 @@ export default function DietAssistantPage() {
       allergiesText: '',
       cuisine: '',
       notes: '',
+      query: '',
       day: dayKeyFromDateKey(today),
       mealType: 'lunch'
     }
@@ -95,6 +96,7 @@ export default function DietAssistantPage() {
   const mode = watch('mode');
   const notes = watch('notes') ?? '';
   const allergiesText = watch('allergiesText') ?? '';
+  const query = watch('query') ?? '';
 
   const onSubmit = (values: AssistantFormValues) => {
     setError(null);
@@ -114,13 +116,18 @@ export default function DietAssistantPage() {
         allergies,
         ...(values.cuisine ? { cuisine: values.cuisine } : {}),
         ...(values.notes ? { notes: values.notes } : {}),
+        ...(values.query ? { query: values.query } : {}),
         ...(values.mode === 'meal' ? { day: values.day, mealType: values.mealType } : {})
       },
       {
         onSuccess: (data) => {
           setResult(data);
           if (data.plan) setPreviewDay('mon');
-          toast.success('Draft generated. Review it before adding.');
+          toast.success(
+            data.mode === 'answer'
+              ? 'Answer ready. Sources are listed below.'
+              : 'Draft generated. Review it before adding.'
+          );
         },
         onError: (apiError) => {
           const normalised = getApiError(apiError);
@@ -203,8 +210,8 @@ export default function DietAssistantPage() {
           <h1 className="font-display text-3xl font-extrabold tracking-[-0.01em] text-[#f7f2e8] sm:text-4xl">Diet assistant</h1>
         </div>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Generate a structured plan or one meal from the local knowledge base. Review it first —
-          you choose whether to add it.
+          Generate a structured plan, one meal, or ask a question grounded in trusted guideline
+          documents. Review it first — you choose whether to add it.
         </p>
       </header>
 
@@ -213,11 +220,12 @@ export default function DietAssistantPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
             <div>
               <p className="mb-1.5 text-sm font-medium">What do you need?</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {(
                   [
                     ['plan', 'A full plan'],
-                    ['meal', 'One meal']
+                    ['meal', 'One meal'],
+                    ['answer', 'Ask']
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -248,19 +256,39 @@ export default function DietAssistantPage() {
               </Select>
             </Field>
 
-            <Field
-              label="Meals per day"
-              htmlFor="assistant-meals"
-              error={errors.mealsPerDay?.message}
-            >
-              <Select id="assistant-meals" {...register('mealsPerDay')}>
-                {[3, 4, 5, 6].map((value) => (
-                  <option key={value} value={value}>
-                    {value} meals
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            {mode === 'answer' ? (
+              <Field
+                label="Your question"
+                htmlFor="assistant-query"
+                error={errors.query?.message}
+                hint="General nutrition or training question, up to 500 characters."
+              >
+                <Textarea
+                  id="assistant-query"
+                  placeholder="How much protein do I need for muscle gain?"
+                  maxLength={500}
+                  className="min-h-[90px]"
+                  {...register('query')}
+                />
+                <p className="text-right text-[10px] text-muted-foreground">{query.length}/500</p>
+              </Field>
+            ) : null}
+
+            {mode !== 'answer' ? (
+              <Field
+                label="Meals per day"
+                htmlFor="assistant-meals"
+                error={errors.mealsPerDay?.message}
+              >
+                <Select id="assistant-meals" {...register('mealsPerDay')}>
+                  {[3, 4, 5, 6].map((value) => (
+                    <option key={value} value={value}>
+                      {value} meals
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
 
             <Field
               label="Diet preference"
@@ -359,7 +387,9 @@ export default function DietAssistantPage() {
                 ? `Limit reached — resets ${formatResetTime(usage?.resetsAt)}`
                 : generate.isPending
                   ? 'Generating…'
-                  : 'Generate'}
+                  : mode === 'answer'
+                    ? 'Ask'
+                    : 'Generate'}
             </GradientButton>
           </form>
         </Card>
@@ -395,6 +425,64 @@ export default function DietAssistantPage() {
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                 Fill in the form and generate. Ingredients, targets, citations and warnings are all
                 shown before anything is saved.
+              </p>
+            </Card>
+          ) : result.mode === 'answer' && result.answer ? (
+            <Card className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <Badge variant="outline" className="border-[#e11d2e]/30 bg-[#e11d2e]/10 text-[#e11d2e]">
+                    Guideline answer
+                  </Badge>
+                  <h2 className="mt-2 font-semibold">Based on retrieved guidance</h2>
+                </div>
+              </div>
+
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                {result.answer}
+              </p>
+
+              {result.warnings?.length ? (
+                <div className="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-warning">
+                    <AlertTriangle className="h-3.5 w-3.5" /> Warnings
+                  </p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
+                    {result.warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {result.assumptions?.length ? (
+                <div className="mt-3">
+                  <p className="text-xs font-medium text-muted-foreground">Assumptions</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
+                    {result.assumptions.map((assumption) => (
+                      <li key={assumption}>{assumption}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              <div className="mt-3">
+                <p className="text-xs font-medium text-muted-foreground">Sources</p>
+                <ul className="mt-1 space-y-1 text-xs">
+                  {(result.citations ?? []).map((citation) => (
+                    <li key={citation.chunkId} className="text-muted-foreground">
+                      {citation.source}{' '}
+                      <span className="opacity-60">({citation.chunkId.slice(-6)})</span>
+                    </li>
+                  ))}
+                  {(result.citations ?? []).length === 0 ? (
+                    <li className="text-muted-foreground">No retrieved sources for this answer.</li>
+                  ) : null}
+                </ul>
+              </div>
+
+              <p className="mt-3 rounded-xl bg-muted/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
+                {result.disclaimer}
               </p>
             </Card>
           ) : result.mode === 'plan' && result.plan ? (
