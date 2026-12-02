@@ -52,7 +52,7 @@ describe('weekly plan', () => {
     const tooMany = await setMuscles(cookie, 'mon', ['chest', 'back', 'quads', 'calves', 'abs']);
     expect(tooMany.status).toBe(400);
 
-    const invalidMuscle = await setMuscles(cookie, 'mon', ['neck']);
+    const invalidMuscle = await setMuscles(cookie, 'mon', ['not_a_muscle']);
     expect(invalidMuscle.status).toBe(400);
 
     const invalidDay = await setMuscles(cookie, 'funday', ['chest']);

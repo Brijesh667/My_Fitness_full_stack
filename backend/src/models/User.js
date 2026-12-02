@@ -3,16 +3,26 @@ import mongoose from 'mongoose';
 export const MUSCLES = [
   'chest',
   'back',
+  'lats',
+  'traps',
+  'lower_back',
   'shoulders',
+  'front_delts',
+  'side_delts',
+  'rear_delts',
   'biceps',
   'triceps',
   'forearms',
+  'neck',
   'abs',
-  'traps',
+  'obliques',
   'quads',
   'hamstrings',
   'glutes',
   'calves',
+  'adductors',
+  'abductors',
+  'full_body',
   'cardio'
 ];
 

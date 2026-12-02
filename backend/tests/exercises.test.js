@@ -20,11 +20,15 @@ describe('exercise library', () => {
     await seedExerciseLibrary();
   });
 
-  it('seeds at least 60 exercises covering every muscle with tidy defaults', async () => {
-    expect(LIBRARY_EXERCISES.length).toBeGreaterThanOrEqual(60);
+  it('seeds at least 200 exercises covering every muscle with tidy defaults', async () => {
+    expect(LIBRARY_EXERCISES.length).toBeGreaterThanOrEqual(200);
     expect(new Set(LIBRARY_EXERCISES.map((e) => e.targetMuscle))).toEqual(new Set(MUSCLES));
+    expect(new Set(LIBRARY_EXERCISES.map((e) => e.name.toLowerCase())).size).toBe(
+      LIBRARY_EXERCISES.length
+    );
     for (const exercise of LIBRARY_EXERCISES) {
       expect(exercise.description.length).toBeLessThanOrEqual(100);
+      expect(exercise.name.length).toBeLessThanOrEqual(50);
     }
   });
 
@@ -43,8 +47,11 @@ describe('exercise library', () => {
     expect(res.body.data.hasMore).toBe(true);
     expect(res.body.data.items[0]).not.toHaveProperty('nameLower');
 
-    const last = await api().get('/api/exercises?limit=50&page=2').set('Cookie', cookie);
+    const total = res.body.data.total;
+    const lastPage = Math.ceil(total / 50);
+    const last = await api().get(`/api/exercises?limit=50&page=${lastPage}`).set('Cookie', cookie);
     expect(last.body.data.hasMore).toBe(false);
+    expect(last.body.data.items.length).toBeGreaterThan(0);
   });
 
   it('searches case-insensitively and escapes regex characters', async () => {
@@ -71,6 +78,14 @@ describe('exercise library', () => {
 
     const chest = await api().get('/api/exercises?muscle=chest&limit=50').set('Cookie', cookie);
     expect(chest.body.data.items.every((e) => e.targetMuscle === 'chest')).toBe(true);
+
+    const lats = await api().get('/api/exercises?muscle=lats&limit=50').set('Cookie', cookie);
+    expect(lats.body.data.total).toBeGreaterThan(0);
+    expect(lats.body.data.items.every((e) => e.targetMuscle === 'lats')).toBe(true);
+
+    const neck = await api().get('/api/exercises?muscle=neck&limit=50').set('Cookie', cookie);
+    expect(neck.body.data.total).toBeGreaterThan(0);
+    expect(neck.body.data.items.every((e) => e.targetMuscle === 'neck')).toBe(true);
 
     const mine = await api().get('/api/exercises?source=mine').set('Cookie', cookie);
     expect(mine.body.data.total).toBe(1);

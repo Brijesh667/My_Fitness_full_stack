@@ -36,7 +36,7 @@ cp frontend/.env.example frontend/.env
 # Start MongoDB (or point MONGODB_URI at an existing database)
 docker run --rm -d --name myfitness-mongo -p 27017:27017 mongo:7
 
-npm run seed                # 70 library exercises (idempotent)
+npm run seed                # 264 library exercises (idempotent)
 npm run ingest              # seed real embeddings into Pinecone (not needed in mock mode)
 npm run dev                 # API :5000 + web :5173
 ```
