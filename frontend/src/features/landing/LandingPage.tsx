@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Dumbbell, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, Dumbbell, Flame, Scale, Sparkles, TrendingUp } from 'lucide-react';
+import { Card } from '@/components/ui/card';
 import { MarketingFooter } from '@/components/marketing/marketing-footer';
 import { MarketingNavbar } from '@/components/marketing/marketing-navbar';
 import { useMe } from '@/features/auth/api';
+import { JOURNEY_DESCRIPTIONS, JOURNEY_LABELS } from '@/lib/dates';
 import { CtaSection } from './CtaSection';
 import { FeatureSection } from './FeatureSection';
 import { HowItWorksSection } from './HowItWorksSection';
@@ -13,8 +15,15 @@ const BRAND_RED = '#e11d2e';
 
 const HIGHLIGHTS = [
   { icon: Dumbbell, label: 'Workout\nTracking' },
-  { icon: CalendarDays, label: 'Custom\nPlans' },
+  { icon: CalendarDays, label: 'Guided\nJourneys' },
   { icon: Sparkles, label: 'AI Diet\nPlans' }
+];
+
+const JOURNEY_CARDS = [
+  { type: 'weight_loss', icon: Flame },
+  { type: 'weight_gain', icon: TrendingUp },
+  { type: 'gym', icon: Dumbbell },
+  { type: 'maintain_fitness', icon: Scale }
 ];
 
 export default function LandingPage() {
@@ -104,6 +113,43 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="journeys" className="border-t border-white/10 bg-[#060607] py-20 sm:py-28">
+          <div className="marketing-container">
+            <div className="max-w-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#e11d2e]">Choose your journey</p>
+              <h2 className="mt-4 font-display text-[clamp(2.4rem,5vw,4rem)] font-extrabold leading-[0.94] text-[#f7f2e8]">
+                One goal. <span className="italic text-[#e11d2e]">One plan.</span>
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-white/50 sm:text-base">
+                Aapka target choose karo — calorie target, meal split, diet plan aur workout plan guideline data se
+                generate honge.
+              </p>
+            </div>
+
+            <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {JOURNEY_CARDS.map(({ type, icon: Icon }) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => navigate(user ? '/journey' : '/signup')}
+                  className="group text-left"
+                >
+                  <Card className="flex h-full flex-col p-5 transition-colors group-hover:border-[#e11d2e]/40 group-hover:bg-[#121214]">
+                    <span className="grid size-10 place-items-center rounded-xl bg-[#e11d2e]/10 text-[#e11d2e]">
+                      <Icon className="size-5" />
+                    </span>
+                    <h3 className="mt-4 font-display text-xl font-bold text-[#f7f2e8]">{JOURNEY_LABELS[type]}</h3>
+                    <p className="mt-1 flex-1 text-xs leading-relaxed text-white/45">{JOURNEY_DESCRIPTIONS[type]}</p>
+                    <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#e11d2e]">
+                      Start <ArrowRight className="size-3.5" />
+                    </span>
+                  </Card>
+                </button>
+              ))}
             </div>
           </div>
         </section>

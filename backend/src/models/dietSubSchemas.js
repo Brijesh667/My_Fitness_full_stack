@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
+import { MEAL_SLOTS } from './enums.js';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack', 'pre_workout', 'post_workout'];
 export const UNITS = ['g', 'ml', 'piece', 'cup', 'tbsp', 'tsp', 'serving'];
+export { MEAL_SLOTS };
 
 export const dietItemSchema = new mongoose.Schema(
   {
@@ -61,4 +63,30 @@ export function roundTotals(totals) {
     carbsG: Math.round(totals.carbsG * 10) / 10,
     fatG: Math.round(totals.fatG * 10) / 10
   };
+}
+
+export const dietEntrySchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 50 },
+    quantity: { type: Number, required: true, min: 0.1, max: 10000 },
+    unit: { type: String, required: true, enum: UNITS },
+    calories: { type: Number, required: true, min: 0, max: 5000, default: 0 },
+    proteinG: { type: Number, required: true, min: 0, max: 1000, default: 0 },
+    carbsG: { type: Number, required: true, min: 0, max: 1000, default: 0 },
+    fatG: { type: Number, required: true, min: 0, max: 1000, default: 0 },
+    eatenAt: { type: Date, required: true }
+  },
+  { _id: true }
+);
+
+export function sumEntries(entries = []) {
+  return entries.reduce(
+    (totals, entry) => ({
+      calories: totals.calories + (entry.calories ?? 0),
+      proteinG: totals.proteinG + (entry.proteinG ?? 0),
+      carbsG: totals.carbsG + (entry.carbsG ?? 0),
+      fatG: totals.fatG + (entry.fatG ?? 0)
+    }),
+    zeroTotals()
+  );
 }

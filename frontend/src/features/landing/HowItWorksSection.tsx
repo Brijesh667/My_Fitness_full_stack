@@ -5,27 +5,27 @@ import { cn } from '@/lib/utils';
 const STEPS = [
   {
     step: '01',
-    title: 'Set up your profile',
+    title: 'Choose your journey',
     content:
-      'Add your goal, body stats and training preferences. This is the context every plan and diet target starts from.'
+      'Weight loss, weight gain, gym or maintain fitness. Answer a few short questions — everything else stays optional.'
   },
   {
     step: '02',
-    title: 'Build your week',
+    title: 'Get your plan',
     content:
-      'Pick the muscles for each training day, then add exercises from the library or create your own.'
+      'A calorie target, meal-wise split, 7-day diet plan and workout plan generated from trusted guideline data.'
   },
   {
     step: '03',
-    title: 'Train and log every set',
+    title: 'Track diet and activity',
     content:
-      'Open the session, start the timer, and log weight and reps as you go. The plan keeps your place.'
+      'Log food in four meal slots with timestamps, tick off workouts and add your daily steps.'
   },
   {
     step: '04',
-    title: 'Review and adjust',
+    title: 'Review weekly progress',
     content:
-      'See streaks, consistency and the muscles you have been skipping. Then adjust next week and keep the loop moving.'
+      'See calories vs target, steps, workout consistency, weight trend and simple suggestions to improve.'
   }
 ];
 

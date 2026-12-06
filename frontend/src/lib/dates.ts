@@ -64,6 +64,31 @@ export const MUSCLE_LABELS: Record<Muscle, string> = {
   cardio: 'Cardio'
 };
 
+export const MEAL_SLOTS = ['morning', 'afternoon', 'evening', 'night'] as const;
+export type MealSlot = (typeof MEAL_SLOTS)[number];
+export type MealSlotType = MealSlot;
+
+export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
+  morning: 'Morning',
+  afternoon: 'Afternoon',
+  evening: 'Evening',
+  night: 'Night'
+};
+
+export const JOURNEY_LABELS: Record<string, string> = {
+  weight_loss: 'Weight Loss',
+  weight_gain: 'Weight Gain',
+  gym: 'Gym (Muscle & Strength)',
+  maintain_fitness: 'Maintain Fitness'
+};
+
+export const JOURNEY_DESCRIPTIONS: Record<string, string> = {
+  weight_loss: 'Lose fat steadily without losing strength.',
+  weight_gain: 'Gain healthy weight with a calorie surplus.',
+  gym: 'Build muscle and strength with a structured split.',
+  maintain_fitness: 'Stay active, consistent and healthy.'
+};
+
 export const MEAL_TYPES = [
   'breakfast',
   'lunch',

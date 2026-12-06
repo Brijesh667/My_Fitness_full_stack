@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Dumbbell, Home, LineChart, User, Utensils } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useMe } from '@/features/auth/api';
@@ -16,10 +17,18 @@ import {
 import { assetUrl, cn, initials } from '@/lib/utils';
 
 const NAV_ITEMS: NavItem[] = [
-  { name: 'Plan', link: '/plan' },
-  { name: 'Library', link: '/exercises' },
-  { name: 'Progress', link: '/progress' },
-  { name: 'Diet', link: '/diet' }
+  { name: 'Home', link: '/dashboard' },
+  { name: 'Diet', link: '/diet' },
+  { name: 'Workout', link: '/workout' },
+  { name: 'Progress', link: '/progress' }
+];
+
+const MOBILE_NAV = [
+  { name: 'Home', link: '/dashboard', icon: Home },
+  { name: 'Diet', link: '/diet', icon: Utensils },
+  { name: 'Workout', link: '/workout', icon: Dumbbell },
+  { name: 'Progress', link: '/progress', icon: LineChart },
+  { name: 'Profile', link: '/profile', icon: User }
 ];
 
 function AvatarLink() {
@@ -45,7 +54,7 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const activeLink = location.pathname.startsWith('/workout')
-    ? '/plan'
+    ? '/workout'
     : NAV_ITEMS.find(
         (item) =>
           location.pathname === item.link || location.pathname.startsWith(`${item.link}/`)
@@ -150,10 +159,35 @@ export function AppLayout() {
         id="main-content"
         tabIndex={-1}
         key={location.pathname}
-        className="min-w-0 animate-fade-up pb-10 pt-[4.75rem]"
+        className="min-w-0 animate-fade-up pb-24 pt-[4.75rem] lg:pb-10"
       >
         <Outlet />
       </main>
+
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#060607]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {MOBILE_NAV.map(({ name, link, icon: Icon }) => {
+            const active = location.pathname === link || location.pathname.startsWith(`${link}/`);
+            return (
+              <Link
+                key={link}
+                to={link}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors',
+                  active ? 'text-[#e11d2e]' : 'text-white/45 hover:text-white'
+                )}
+              >
+                <Icon className="size-5" />
+                {name}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

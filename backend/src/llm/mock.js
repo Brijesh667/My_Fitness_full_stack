@@ -98,6 +98,184 @@ function mealFor(type, day, input) {
   };
 }
 
+const SLOT_TO_MEAL = {
+  morning: 'breakfast',
+  afternoon: 'lunch',
+  evening: 'dinner',
+  night: 'post_workout'
+};
+
+function slotFor(type, input) {
+  const template = safeItem(SLOT_TO_MEAL[type], input);
+  return {
+    type,
+    time: MEAL_PLAN.find((entry) => entry.type === SLOT_TO_MEAL[type])?.time,
+    notes: 'Adjust portions to your needs.',
+    items: [template]
+  };
+}
+
+function macrosFor(calories, proteinG) {
+  const proteinCalories = proteinG * 4;
+  const fatG = Math.max(30, Math.round((calories * 0.25) / 9));
+  const fatCalories = fatG * 9;
+  const carbsG = Math.max(50, Math.round((calories - proteinCalories - fatCalories) / 4));
+  return { proteinG, carbsG, fatG };
+}
+
+function pickExercise(pool, muscle, offset = 0) {
+  const matches = pool.filter((exercise) => exercise.targetMuscle === muscle);
+  if (matches.length) return matches[offset % matches.length];
+  return pool[offset % Math.max(1, pool.length)] ?? null;
+}
+
+function exercisesFor(pool, muscles, count = 4) {
+  const exercises = [];
+  for (let index = 0; index < count; index += 1) {
+    const exercise = pickExercise(pool, muscles[index % muscles.length], index);
+    if (!exercise) continue;
+    exercises.push({
+      name: exercise.name,
+      targetMuscle: exercise.targetMuscle,
+      sets: 3,
+      reps: index === 0 ? 10 : 12,
+      tag: index === count - 1 ? 'failure' : 'normal'
+    });
+  }
+  return exercises;
+}
+
+function journeyTemplate(journeyType, inputs, profile, pool) {
+  const currentWeight = Number(inputs.currentWeightKg ?? profile.weightKg ?? 75);
+  const female = profile.gender === 'female';
+  const genderFactor = female ? 1 : 1.15;
+
+  const base = {
+    weight_loss: {
+      calories: Math.round(1800 * genderFactor),
+      proteinG: Math.round(currentWeight * 1.8),
+      stepsTarget: 8000,
+      weeklyWorkoutDays: 3,
+      split: { morning: 25, afternoon: 35, evening: 30, night: 10 },
+      days: [
+        { day: 'mon', focus: 'Full body + cardio', muscles: ['chest', 'quads', 'abs', 'cardio'] },
+        { day: 'tue', focus: 'Rest', muscles: [] },
+        { day: 'wed', focus: 'Full body', muscles: ['back', 'glutes', 'shoulders', 'cardio'] },
+        { day: 'thu', focus: 'Rest', muscles: [] },
+        { day: 'fri', focus: 'Full body', muscles: ['hamstrings', 'biceps', 'triceps', 'cardio'] },
+        { day: 'sat', focus: 'Walk + mobility', muscles: [] },
+        { day: 'sun', focus: 'Rest', muscles: [] }
+      ]
+    },
+    weight_gain: {
+      calories: Math.round(2600 * genderFactor),
+      proteinG: Math.round(currentWeight * 1.6),
+      stepsTarget: 6000,
+      weeklyWorkoutDays: 4,
+      split: { morning: 20, afternoon: 30, evening: 35, night: 15 },
+      days: [
+        { day: 'mon', focus: 'Upper body', muscles: ['chest', 'back', 'shoulders'] },
+        { day: 'tue', focus: 'Lower body', muscles: ['quads', 'hamstrings', 'glutes'] },
+        { day: 'wed', focus: 'Rest', muscles: [] },
+        { day: 'thu', focus: 'Upper body', muscles: ['lats', 'biceps', 'triceps'] },
+        { day: 'fri', focus: 'Lower body', muscles: ['quads', 'calves', 'abs'] },
+        { day: 'sat', focus: 'Rest', muscles: [] },
+        { day: 'sun', focus: 'Rest', muscles: [] }
+      ]
+    },
+    gym: {
+      calories: Math.round(2400 * genderFactor),
+      proteinG: Math.round(currentWeight * 1.8),
+      stepsTarget: 7000,
+      weeklyWorkoutDays: inputs.workoutDaysPerWeek ?? 4,
+      split: { morning: 20, afternoon: 30, evening: 35, night: 15 },
+      days: [
+        { day: 'mon', focus: 'Push', muscles: ['chest', 'shoulders', 'triceps'] },
+        { day: 'tue', focus: 'Pull', muscles: ['back', 'lats', 'biceps'] },
+        { day: 'wed', focus: 'Rest', muscles: [] },
+        { day: 'thu', focus: 'Legs', muscles: ['quads', 'hamstrings', 'glutes', 'calves'] },
+        { day: 'fri', focus: 'Upper', muscles: ['chest', 'back', 'abs'] },
+        { day: 'sat', focus: 'Optional cardio', muscles: ['cardio'] },
+        { day: 'sun', focus: 'Rest', muscles: [] }
+      ]
+    },
+    maintain_fitness: {
+      calories: Math.round(2200 * genderFactor),
+      proteinG: Math.round(currentWeight * 1.4),
+      stepsTarget: 9000,
+      weeklyWorkoutDays: 3,
+      split: { morning: 25, afternoon: 30, evening: 30, night: 15 },
+      days: [
+        { day: 'mon', focus: 'Full body', muscles: ['chest', 'quads', 'abs'] },
+        { day: 'tue', focus: 'Walk + mobility', muscles: ['cardio'] },
+        { day: 'wed', focus: 'Rest', muscles: [] },
+        { day: 'thu', focus: 'Full body', muscles: ['back', 'glutes', 'shoulders'] },
+        { day: 'fri', focus: 'Walk + core', muscles: ['abs', 'cardio'] },
+        { day: 'sat', focus: 'Rest', muscles: [] },
+        { day: 'sun', focus: 'Rest', muscles: [] }
+      ]
+    }
+  };
+
+  const template = base[journeyType] ?? base.maintain_fitness;
+
+  if (journeyType === 'gym') {
+    const count = Math.min(6, Math.max(2, Number(inputs.workoutDaysPerWeek) || 4));
+    const focus = [
+      { focus: 'Push', muscles: ['chest', 'shoulders', 'triceps'] },
+      { focus: 'Pull', muscles: ['back', 'lats', 'biceps'] },
+      { focus: 'Legs', muscles: ['quads', 'hamstrings', 'glutes', 'calves'] },
+      { focus: 'Upper', muscles: ['chest', 'back', 'abs'] },
+      { focus: 'Lower', muscles: ['quads', 'glutes', 'calves'] },
+      { focus: 'Full body', muscles: ['chest', 'back', 'quads', 'abs'] }
+    ];
+    template.days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day, index) =>
+      index < count
+        ? { day, ...focus[index] }
+        : { day, focus: 'Rest', muscles: [] }
+    );
+    template.weeklyWorkoutDays = count;
+  }
+
+  const macros = macrosFor(template.calories, template.proteinG);
+
+  const dietInput = {
+    ...inputs,
+    allergies: profile.allergies ?? inputs.allergies ?? [],
+    dietPreference: profile.dietPreference ?? inputs.dietPreference ?? 'any'
+  };
+  const dietDays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => ({
+    day,
+    slots: ['morning', 'afternoon', 'evening', 'night'].map((slot) => slotFor(slot, dietInput))
+  }));
+
+  const workoutDays = template.days.map((day) => ({
+    day: day.day,
+    focus: day.focus,
+    isRest: day.muscles.length === 0,
+    exercises: day.muscles.length ? exercisesFor(pool, day.muscles, 4) : [],
+    ...(day.muscles.length ? {} : { note: 'Recovery is part of the plan.' })
+  }));
+
+  return {
+    summary: `${journeyType.replace(/_/g, ' ')} ke liye balanced starting plan. Portions aur pace apne hisaab se adjust karo.`,
+    assumptions: [
+      'Targets general guideline ranges se hain; individual needs alag ho sakti hain.',
+      'Meals simple Indian-friendly templates hain; allergies ke hisaab se safe items use kiye gaye hain.'
+    ],
+    dailyTargets: { calories: template.calories, ...macros },
+    mealSplit: template.split,
+    stepsTarget: template.stepsTarget,
+    weeklyWorkoutDays: template.weeklyWorkoutDays,
+    dietPlan: { days: dietDays },
+    workoutPlan: { days: workoutDays },
+    citations: [],
+    warnings: [],
+    disclaimer:
+      'Informational only; this is not medical advice. Speak to a qualified professional before changing your diet.'
+  };
+}
+
 export const mockProvider = {
   name: 'mock',
   embeddingModel: 'mock-embedding-384',
@@ -110,6 +288,15 @@ export const mockProvider = {
     const input = parseInput(user) ?? {};
     const disclaimer =
       'Informational only; this is not medical advice. Speak to a qualified professional before changing your diet.';
+
+    if (input.mode === 'journey') {
+      return journeyTemplate(
+        input.journeyType,
+        input.inputs ?? {},
+        input.profile ?? {},
+        input.exercisePool ?? []
+      );
+    }
 
     if (input.mode === 'answer') {
       return {

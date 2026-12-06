@@ -9,15 +9,131 @@ export interface Profile {
   experience?: 'beginner' | 'intermediate' | 'advanced';
   dietPreference?: 'veg' | 'non_veg' | 'eggetarian' | 'vegan';
   allergies?: string[];
+  activityLevel?: 'sedentary' | 'lightly_active' | 'moderately_active' | 'very_active' | 'extremely_active';
+  injuries?: string[];
+  medicalConditions?: string[];
+  equipment?: string[];
+  workoutDaysPerWeek?: number;
 }
 
 export interface User {
   id: string;
   name: string;
-  email: string;
+  gender?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
+  email: string | null;
+  phone?: string | null;
   avatarUrl: string | null;
-  profile: Profile;
+  profile: Profile & {
+    activityLevel?: 'sedentary' | 'lightly_active' | 'moderately_active' | 'very_active' | 'extremely_active';
+    injuries?: string[];
+    medicalConditions?: string[];
+    equipment?: string[];
+    workoutDaysPerWeek?: number;
+  };
   createdAt: string;
+}
+
+export type JourneyType = 'weight_loss' | 'weight_gain' | 'gym' | 'maintain_fitness';
+export type MealSlotType = 'morning' | 'afternoon' | 'evening' | 'night';
+
+export interface JourneyTargets {
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  mealSplit: Record<MealSlotType, number>;
+  stepsTarget: number;
+  weeklyWorkoutDays: number;
+}
+
+export interface Journey {
+  _id: string;
+  type: JourneyType;
+  status: 'draft' | 'generating' | 'active' | 'finished';
+  inputs: Record<string, unknown>;
+  targets?: JourneyTargets;
+  dietPlanId?: string | null;
+  workoutPlanId?: string | null;
+  citations: { source: string; chunkId: string }[];
+  warnings: string[];
+  disclaimers: string[];
+}
+
+export interface DietEntry {
+  _id?: string;
+  name: string;
+  quantity: number;
+  unit: Unit;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  eatenAt: string;
+}
+
+export interface DietSlotLog {
+  _id?: string;
+  type: MealSlotType;
+  planSlotId?: string | null;
+  entries: DietEntry[];
+}
+
+export interface DietLogV2 {
+  date: string;
+  slots: DietSlotLog[];
+  totals: { calories: number; proteinG: number; carbsG: number; fatG: number };
+  balance: { eaten: number; target: number; diff: number; pct: number };
+  adherencePct: number;
+}
+
+export interface DailyStat {
+  date: string;
+  steps: number;
+  weightKg?: number;
+}
+
+export interface ProgressWeek {
+  range: { from: string; to: string };
+  journey: { type: JourneyType; status: string; targetWeightKg?: number | null } | null;
+  calories: {
+    days: { date: string; eaten: number; target: number; diff: number }[];
+    totalEaten: number;
+    totalTarget: number;
+    totalDiff: number;
+    avgPct: number;
+  };
+  steps: {
+    days: { date: string; steps: number }[];
+    avg: number;
+    target: number;
+    daysHit: number;
+  };
+  workouts: {
+    plannedDays: number;
+    doneDays: number;
+    consistencyPct: number;
+    setsCompleted: number;
+    setsPlanned: number;
+  };
+  weight: {
+    entries: { date: string; weightKg: number }[];
+    start: number | null;
+    end: number | null;
+    delta: number | null;
+    directionOk: boolean | null;
+    message: string;
+  };
+  dietHealth: {
+    score: number;
+    components: {
+      calorieAdherence: number;
+      proteinAdequacy: number;
+      mealRegularity: number;
+      entrySpread: number;
+    };
+    issues: string[];
+  };
+  suggestions: { id: string; text: string; citation: { source: string; chunkId: string } | null }[];
 }
 
 export interface SetTemplate {
@@ -194,16 +310,27 @@ export interface DietMeal {
   items: DietItem[];
 }
 
+export interface DietSlot {
+  _id?: string;
+  type: MealSlotType;
+  timeWindow?: { start: string; end: string };
+  notes?: string;
+  items: DietItem[];
+}
+
 export interface DietDay {
   day: DayKey;
   meals: DietMeal[];
+  slots?: DietSlot[];
 }
 
 export interface DietPlan {
   _id: string;
   name: string;
   goal: 'fat_loss' | 'muscle_gain' | 'weight_gain' | 'maintain' | 'strength';
+  journeyType?: JourneyType;
   dailyTargets: { calories: number; proteinG: number; carbsG: number; fatG: number };
+  mealSplit?: Record<MealSlotType, number>;
   days: DietDay[];
   source: 'manual' | 'ai';
   citations: { source: string; chunkId: string }[];

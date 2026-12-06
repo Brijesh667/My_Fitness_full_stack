@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +23,14 @@ import { useAvatarMutations, useLogout, useMe, useUpdateProfile } from '@/featur
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const EQUIPMENT = [
+  ['bodyweight', 'Bodyweight'],
+  ['dumbbells', 'Dumbbells'],
+  ['barbell', 'Barbell'],
+  ['machines', 'Machines'],
+  ['resistance_bands', 'Bands'],
+  ['cardio_machine', 'Cardio machine']
+] as const;
 
 export default function ProfilePage() {
   const { data: user } = useMe();
@@ -32,6 +40,24 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const fileInput = useRef<HTMLInputElement>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [journeyDetails, setJourneyDetails] = useState({
+    activityLevel: 'moderately_active',
+    workoutDaysPerWeek: 4,
+    injuries: '',
+    medicalConditions: '',
+    equipment: [] as string[]
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    setJourneyDetails({
+      activityLevel: user.profile?.activityLevel ?? 'moderately_active',
+      workoutDaysPerWeek: user.profile?.workoutDaysPerWeek ?? 4,
+      injuries: (user.profile?.injuries ?? []).join(', '),
+      medicalConditions: (user.profile?.medicalConditions ?? []).join(', '),
+      equipment: user.profile?.equipment ?? []
+    });
+  }, [user]);
 
   const {
     register,
@@ -332,6 +358,131 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-display text-2xl">Journey details</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-xs text-white/35">
+            Ye details plan aur suggestions ko personalised banati hain. Sab optional hain.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Activity level" htmlFor="journey-activity">
+              <Select
+                id="journey-activity"
+                value={journeyDetails.activityLevel}
+                onChange={(event) =>
+                  setJourneyDetails((current) => ({ ...current, activityLevel: event.target.value }))
+                }
+              >
+                <option value="sedentary">Sedentary</option>
+                <option value="lightly_active">Lightly active</option>
+                <option value="moderately_active">Moderately active</option>
+                <option value="very_active">Very active</option>
+                <option value="extremely_active">Extremely active</option>
+              </Select>
+            </Field>
+            <Field label="Workout days / week" htmlFor="journey-days">
+              <Input
+                id="journey-days"
+                type="number"
+                min={1}
+                max={7}
+                value={journeyDetails.workoutDaysPerWeek}
+                onChange={(event) =>
+                  setJourneyDetails((current) => ({
+                    ...current,
+                    workoutDaysPerWeek: Number(event.target.value)
+                  }))
+                }
+              />
+            </Field>
+            <Field label="Injuries" htmlFor="journey-injuries" hint="Comma separated">
+              <Input
+                id="journey-injuries"
+                placeholder="lower back, knee"
+                value={journeyDetails.injuries}
+                onChange={(event) =>
+                  setJourneyDetails((current) => ({ ...current, injuries: event.target.value }))
+                }
+              />
+            </Field>
+            <Field label="Medical conditions" htmlFor="journey-medical" hint="Comma separated">
+              <Input
+                id="journey-medical"
+                placeholder="none"
+                value={journeyDetails.medicalConditions}
+                onChange={(event) =>
+                  setJourneyDetails((current) => ({ ...current, medicalConditions: event.target.value }))
+                }
+              />
+            </Field>
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-medium">Available equipment</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {EQUIPMENT.map(([value, label]) => {
+                const active = journeyDetails.equipment.includes(value);
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setJourneyDetails((current) => ({
+                        ...current,
+                        equipment: active
+                          ? current.equipment.filter((item) => item !== value)
+                          : [...current.equipment, value]
+                      }))
+                    }
+                    className={`min-h-11 rounded-xl border px-3 text-sm font-medium ${
+                      active
+                        ? 'border-[#e11d2e]/60 bg-[#e11d2e]/10 text-[#f7f2e8]'
+                        : 'border-white/10 bg-white/[0.02] text-white/45'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            className="rounded-full"
+            disabled={updateProfile.isPending}
+            onClick={() =>
+              updateProfile.mutate(
+                {
+                  profile: {
+                    activityLevel: journeyDetails.activityLevel as never,
+                    workoutDaysPerWeek: journeyDetails.workoutDaysPerWeek,
+                    injuries: journeyDetails.injuries
+                      .split(',')
+                      .map((item) => item.trim())
+                      .filter(Boolean),
+                    medicalConditions: journeyDetails.medicalConditions
+                      .split(',')
+                      .map((item) => item.trim())
+                      .filter(Boolean),
+                    equipment: journeyDetails.equipment as never
+                  }
+                },
+                {
+                  onSuccess: () => toast.success('Journey details saved.'),
+                  onError: (error) => toast.error(getApiError(error).message)
+                }
+              )
+            }
+          >
+            {updateProfile.isPending ? 'Saving…' : 'Save journey details'}
+          </Button>
+        </CardContent>
+      </Card>
 
       <ConfirmDialog
         open={confirmRemove}

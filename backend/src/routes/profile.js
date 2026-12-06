@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  completionHandler,
   deleteAvatar,
   getProfile,
   patchProfile,
@@ -14,6 +15,7 @@ const router = Router();
 
 router.use(requireAuth);
 router.get('/', getProfile);
+router.get('/completion', completionHandler);
 router.patch('/', validate(updateProfileSchema), patchProfile);
 router.post('/avatar', avatarUpload, uploadAvatar);
 router.delete('/avatar', deleteAvatar);

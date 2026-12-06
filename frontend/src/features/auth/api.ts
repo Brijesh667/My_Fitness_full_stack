@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, apiGet, apiPatch, apiPost } from '@/lib/api';
-import { clearWorkoutAccess } from '@/features/workout/access';
 import type { Profile, User } from '@/lib/types';
 
 export function useMe() {
@@ -15,10 +14,14 @@ export function useMe() {
 export function useSignup() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (values: { name: string; email: string; password: string }) =>
-      apiPost<{ user: User }>('/auth/signup', values).then((data) => data.user),
+    mutationFn: (values: {
+      name: string;
+      gender: 'male' | 'female' | 'other' | 'prefer_not_to_say';
+      email?: string;
+      phone?: string;
+      password: string;
+    }) => apiPost<{ user: User }>('/auth/signup', values).then((data) => data.user),
     onSuccess: (user) => {
-      clearWorkoutAccess();
       queryClient.setQueryData(['me'], user);
       queryClient.invalidateQueries();
     }
@@ -28,10 +31,9 @@ export function useSignup() {
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (values: { email: string; password: string }) =>
+    mutationFn: (values: { identifier: string; password: string }) =>
       apiPost<{ user: User }>('/auth/login', values).then((data) => data.user),
     onSuccess: (user) => {
-      clearWorkoutAccess();
       queryClient.setQueryData(['me'], user);
       queryClient.invalidateQueries();
     }
@@ -43,7 +45,6 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => apiPost<{ loggedOut: boolean }>('/auth/logout'),
     onSettled: () => {
-      clearWorkoutAccess();
       queryClient.setQueryData(['me'], null);
       queryClient.clear();
     }
@@ -58,6 +59,19 @@ export function useUpdateProfile() {
     onSuccess: (data) => {
       queryClient.setQueryData(['me'], data.user);
     }
+  });
+}
+
+export function useProfileCompletion() {
+  return useQuery({
+    queryKey: ['profile-completion'],
+    queryFn: () =>
+      apiGet<{
+        completionPct: number;
+        missing: { field: string; label: string; why: string; requiredFor: string }[];
+        journey: { type: string | null; status: string | null };
+      }>('/profile/completion'),
+    staleTime: 10 * 60_000
   });
 }
 

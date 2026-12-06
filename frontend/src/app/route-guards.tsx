@@ -23,7 +23,7 @@ export function ProtectedRoute() {
 export function PublicOnlyRoute() {
   const { data: user, isLoading } = useMe();
   if (isLoading) return null;
-  if (user) return <Navigate to="/plan" replace />;
+  if (user) return <Navigate to="/journey" replace />;
   return <Outlet />;
 }
 

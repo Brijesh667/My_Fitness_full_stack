@@ -17,6 +17,35 @@ export function useDietPlan() {
   });
 }
 
+export function useDietLogV2(date: string) {
+  return useQuery({
+    queryKey: ['diet-log-v2', date],
+    queryFn: () => apiGet<{ log: import('@/lib/types').DietLogV2; exists: boolean }>('/diet/log', { params: { date } })
+  });
+}
+
+export function useSaveDietLogV2(date: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (slots: import('@/lib/types').DietSlotLog[]) =>
+      apiPut<{ log: import('@/lib/types').DietLogV2 }>(`/diet/log?date=${date}`, { slots }).then(
+        (data) => data.log
+      ),
+    onSuccess: (log) => {
+      queryClient.setQueryData(['diet-log-v2', date], { log, exists: true });
+      queryClient.invalidateQueries({ queryKey: ['diet-analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['progress-week'] });
+    }
+  });
+}
+
+export function useDietPlanV2() {
+  return useQuery({
+    queryKey: ['diet-plan-v2'],
+    queryFn: () => apiGet<{ plan: DietPlan | null }>('/diet/plan').then((data) => data.plan)
+  });
+}
+
 export function useDietLog(date: string) {
   return useQuery({
     queryKey: ['diet-log', date],

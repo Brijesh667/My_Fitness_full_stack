@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowRight, Flag, Loader2, Moon } from 'lucide-react';
+import { ArrowRight, Flag, Footprints, Loader2, Moon } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Card as StashCard } from '@/components/ui/card-hover-effect';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ErrorState } from '@/components/error-state';
+import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePlan } from '@/features/plan/api';
+import { useSaveSteps, useStatsRange } from '@/features/stats/api';
+import { useJourneyCurrent } from '@/features/journey/api';
 import { EXERCISE_STATUS_LABELS, todayKey } from '@/lib/dates';
 import { getApiError } from '@/lib/api';
 import { cn, formatTimer } from '@/lib/utils';
 import type { SessionExercise, WorkoutSession } from '@/lib/types';
 import { useFinishSession, useStartSession, useTimerAction, useToday } from './api';
-import { clearWorkoutAccess } from './access';
 
 const CTA_CLASS =
   'group inline-flex h-12 items-center gap-3 rounded-full bg-[#e11d2e] pl-6 pr-2 text-sm font-semibold text-white shadow-[0_18px_40px_-18px_rgba(225,29,46,0.9)] transition-[background-color,transform,box-shadow] duration-200 hover:bg-[#f12a3d] hover:shadow-[0_22px_44px_-18px_rgba(225,29,46,1)] active:translate-y-px disabled:pointer-events-none disabled:opacity-60';
@@ -344,13 +347,66 @@ export default function WorkoutPage() {
   const date = todayKey();
   const { data, isLoading, isError, error, refetch } = useToday(date);
   const planQuery = usePlan();
+  const journeyQuery = useJourneyCurrent();
   const start = useStartSession(date);
   const finish = useFinishSession(date);
   const timer = useTimerAction(date);
+  const statsQuery = useStatsRange(date, date);
+  const saveSteps = useSaveSteps();
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [stepsDraft, setStepsDraft] = useState('');
 
   const session = data?.session ?? null;
   const preview = data?.preview ?? null;
+  const steps = statsQuery.data?.steps?.[0]?.steps ?? 0;
+  const stepsTarget = journeyQuery.data?.targets?.stepsTarget ?? 8000;
+
+  const stepsCard = (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-white/35">
+            <Footprints className="size-3.5 text-[#e11d2e]" /> Steps today
+          </p>
+          <p className="mt-2 font-display text-4xl font-extrabold text-[#f7f2e8]">{steps}</p>
+          <p className="mt-1 text-xs text-white/35">target {stepsTarget}</p>
+        </div>
+        <div className="flex w-full max-w-xs gap-2">
+          <Input
+            type="number"
+            min={0}
+            max={100000}
+            placeholder={String(steps || 'Enter steps')}
+            value={stepsDraft}
+            onChange={(event) => setStepsDraft(event.target.value)}
+            className="h-11"
+          />
+          <Button
+            type="button"
+            className="h-11 rounded-full"
+            disabled={saveSteps.isPending || stepsDraft === ''}
+            onClick={() =>
+              saveSteps.mutate(
+                { date, steps: Number(stepsDraft) },
+                {
+                  onSuccess: () => setStepsDraft(''),
+                  onError: (error) => toast.error(getApiError(error).message)
+                }
+              )
+            }
+          >
+            Save
+          </Button>
+        </div>
+      </div>
+      <Progress
+        value={Math.min(100, Math.round((steps / stepsTarget) * 100))}
+        label="Steps"
+        className="mt-3 h-1.5 bg-white/10"
+        barClassName="bg-[#e11d2e]"
+      />
+    </Card>
+  );
 
   const descriptionByExercise = new Map<string, string>();
   planQuery.data?.days.forEach((day) => {
@@ -387,6 +443,7 @@ export default function WorkoutPage() {
   if (!session && preview?.isRestDay) {
     return (
       <div className="container-page space-y-4 py-3 sm:py-5">
+        {stepsCard}
         <Hero
           title="Recovery"
           accent="day."
@@ -428,6 +485,7 @@ export default function WorkoutPage() {
 
     return (
       <div className="container-page space-y-4 py-3 sm:py-5">
+        {stepsCard}
         <Hero
           title="Today’s"
           accent="workout."
@@ -521,7 +579,6 @@ export default function WorkoutPage() {
   const onFinish = () => {
     finish.mutate(session._id, {
       onSuccess: () => {
-        clearWorkoutAccess();
         setConfirmFinish(false);
         toast.success('Workout saved.');
       },
@@ -538,6 +595,7 @@ export default function WorkoutPage() {
 
   return (
     <div className="container-page space-y-4 py-3 sm:py-5">
+      {stepsCard}
       <Hero
         title="Today’s"
         accent="workout."

@@ -26,13 +26,13 @@ export default function LoginPage() {
     formState: { errors }
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' }
+    defaultValues: { identifier: '', password: '' }
   });
 
   const returnTo = (() => {
     const state = location.state as { from?: string } | null;
     const value = state?.from;
-    return value?.startsWith('/') ? value : '/plan';
+    return value?.startsWith('/') ? value : '/journey';
   })();
 
   const onSubmit = (values: LoginValues) => {
@@ -79,16 +79,16 @@ export default function LoginPage() {
           </p>
         ) : null}
 
-        <Field label="Email address" htmlFor="login-email" error={errors.email?.message}>
+        <Field label="Email or mobile number" htmlFor="login-identifier" error={errors.identifier?.message}>
           <Input
-            id="login-email"
-            type="email"
+            id="login-identifier"
+            type="text"
             inputMode="email"
-            autoComplete="email"
-            placeholder="Enter your email address"
-            aria-invalid={Boolean(errors.email)}
+            autoComplete="username"
+            placeholder="Email ya mobile number"
+            aria-invalid={Boolean(errors.identifier)}
             className={inputClassName}
-            {...register('email')}
+            {...register('identifier')}
           />
         </Field>
 

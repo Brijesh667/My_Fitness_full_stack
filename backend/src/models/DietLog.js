@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { dietItemSchema, dietTotalsSchema, MEAL_TYPES } from './dietSubSchemas.js';
+import { MEAL_SLOTS } from './enums.js';
+import { dietEntrySchema, dietItemSchema, dietTotalsSchema, MEAL_TYPES } from './dietSubSchemas.js';
 
 const logMealSchema = new mongoose.Schema(
   {
@@ -16,6 +17,20 @@ const logMealSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const logSlotSchema = new mongoose.Schema(
+  {
+    planSlotId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    type: { type: String, required: true, enum: MEAL_SLOTS },
+    entries: {
+      type: [dietEntrySchema],
+      default: [],
+      validate: { validator: (entries) => entries.length <= 50, message: 'Maximum 50 entries per slot' }
+    },
+    totals: { type: dietTotalsSchema, default: () => ({ calories: 0, proteinG: 0, carbsG: 0, fatG: 0 }) }
+  },
+  { _id: true }
+);
+
 const dietLogSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -24,6 +39,17 @@ const dietLogSchema = new mongoose.Schema(
       type: [logMealSchema],
       default: [],
       validate: { validator: (meals) => meals.length <= 8, message: 'Maximum 8 meals per day' }
+    },
+    slots: {
+      type: [logSlotSchema],
+      default: [],
+      validate: [
+        { validator: (slots) => slots.length <= 4, message: 'Maximum 4 meal slots per day' },
+        {
+          validator: (slots) => new Set(slots.map((slot) => slot.type)).size === slots.length,
+          message: 'Each meal slot can appear once per day'
+        }
+      ]
     },
     totals: { type: dietTotalsSchema, default: () => ({ calories: 0, proteinG: 0, carbsG: 0, fatG: 0 }) },
     adherencePct: { type: Number, default: 0, min: 0, max: 100 }

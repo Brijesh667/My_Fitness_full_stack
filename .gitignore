@@ -21,9 +21,11 @@ frontend/blob-report
 # GitHub publish: only the root README is documentation
 *.md
 !/README.md
+!/frontend/DESIGN.md
+!/Plan/
+!/Plan/*.md
 
 # Internal project planning / review notes
-/Plan/
 /project_details.md
 /project_details_context.md
 /backend/README.md

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { MUSCLES } from './User.js';
+import { CONTRAINDICATIONS, EQUIPMENT } from './enums.js';
 import { defaultSets, linkSchema, normaliseSets, setSchema } from './subSchemas.js';
 
 const exerciseSchema = new mongoose.Schema(
@@ -20,6 +21,14 @@ const exerciseSchema = new mongoose.Schema(
       type: [linkSchema],
       default: [],
       validate: { validator: (links) => links.length <= 5, message: 'Maximum 5 links' }
+    },
+    equipment: {
+      type: [{ type: String, enum: EQUIPMENT }],
+      default: ['bodyweight']
+    },
+    contraindications: {
+      type: [{ type: String, enum: CONTRAINDICATIONS }],
+      default: []
     },
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     isCustom: { type: Boolean, default: false }

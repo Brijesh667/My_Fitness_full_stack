@@ -74,9 +74,42 @@ const answerShape = {
   disclaimer: 'string'
 };
 
+const journeyShape = {
+  summary: 'string up to 300 characters',
+  assumptions: ['string'],
+  dailyTargets: { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 },
+  mealSplit: { morning: 0, afternoon: 0, evening: 0, night: 0 },
+  stepsTarget: 0,
+  weeklyWorkoutDays: 0,
+  dietPlan: {
+    days: [
+      {
+        day: 'mon',
+        slots: [{ type: 'morning', time: 'HH:mm', notes: 'string', items: [itemShape] }]
+      }
+    ]
+  },
+  workoutPlan: {
+    days: [
+      {
+        day: 'mon',
+        focus: 'string',
+        isRest: false,
+        exercises: [
+          { name: 'string (from EXERCISE_POOL)', targetMuscle: 'chest', sets: 0, reps: 0, tag: 'normal' }
+        ]
+      }
+    ]
+  },
+  citations: citationShape,
+  warnings: ['string'],
+  disclaimer: 'string'
+};
+
 export function responseShape(mode) {
   if (mode === 'meal') return singleMealShape;
   if (mode === 'answer') return answerShape;
+  if (mode === 'journey') return journeyShape;
   return planShape;
 }
 
@@ -88,7 +121,12 @@ const PROFILE_FIELDS = [
   'heightCm',
   'age',
   'gender',
-  'experience'
+  'experience',
+  'activityLevel',
+  'injuries',
+  'medicalConditions',
+  'equipment',
+  'workoutDaysPerWeek'
 ];
 
 /**
@@ -98,6 +136,7 @@ const PROFILE_FIELDS = [
 export function sanitizeProfile(user) {
   const profile = user?.profile?.toObject?.() ?? user?.profile ?? {};
   const clean = {};
+  if (user?.gender) clean.gender = user.gender;
 
   for (const field of PROFILE_FIELDS) {
     const value = profile[field];
@@ -169,5 +208,31 @@ export function buildPrompt({ input, user, chunks, mode }) {
     `USER_QUERY:\n${JSON.stringify(requestData(input))}`,
     `RETRIEVED_CONTEXT:\n${context}`,
     `OUTPUT_SCHEMA:\n${JSON.stringify(responseShape(mode), null, 2)}`
+  ].join('\n\n');
+}
+
+export function buildJourneyPrompt({ journeyType, inputs, user, chunks, exercisePool }) {
+  const profile = sanitizeProfile(user);
+  const context = chunks.length
+    ? chunks
+        .map(
+          (chunk) =>
+            `chunkId="${chunk.id ?? chunk._id}" source="${chunk.sourceName ?? 'knowledge base'}"\n${chunk.text}`
+        )
+        .join('\n\n')
+    : 'NO_CONTEXT_RETRIEVED';
+
+  return [
+    `USER_PROFILE:\n${JSON.stringify(profile)}`,
+    `USER_QUERY:\n${JSON.stringify({
+      mode: 'journey',
+      journeyType,
+      inputs,
+      profile,
+      exercisePool
+    })}`,
+    `RETRIEVED_CONTEXT:\n${context}`,
+    `OUTPUT_SCHEMA:\n${JSON.stringify(responseShape('journey'), null, 2)}`,
+    `JOURNEY_RULES:\n- Return a 7-day dietPlan with 4 slots per day (morning, afternoon, evening, night).\n- Return a 7-day workoutPlan using ONLY exercise names from EXERCISE_POOL.\n- Respect rest days: total workout days = weeklyWorkoutDays.\n- Keep calorie target above 1200 for women and 1500 for men.`
   ].join('\n\n');
 }

@@ -361,25 +361,74 @@ const EXTRA_EXERCISES = [
 
 export const LIBRARY_EXERCISES = [...CORE_EXERCISES, ...EXTRA_EXERCISES];
 
+function equipmentFor(name, targetMuscle) {
+  const text = name.toLowerCase();
+  const equipment = new Set();
+
+  if (/barbell|bench press|deadlift|back squat|front squat|overhead press|clean and press|snatch|bent-over/.test(text)) {
+    equipment.add('barbell');
+  }
+  if (/dumbbell|goblet|arnold press|hammer curl/.test(text)) equipment.add('dumbbells');
+  if (/machine|cable|pec deck|leg press|smith|pulldown|pushdown|pec fly|hack squat/.test(text)) {
+    equipment.add('machines');
+  }
+  if (/band/.test(text)) equipment.add('resistance_bands');
+  if (/run|sprint|bike|row(ing)?|swim|jump rope|ski|stair|treadmill|elliptical/.test(text)) {
+    equipment.add('cardio_machine');
+  }
+  if (
+    /push-up|pull-up|chin-up|dip|plank|burpee|lunge|bodyweight|hollow|crunch|leg raise|mountain climber|bear crawl/.test(
+      text
+    ) ||
+    targetMuscle === 'cardio'
+  ) {
+    equipment.add('bodyweight');
+  }
+
+  return equipment.size ? [...equipment] : ['bodyweight'];
+}
+
+function contraindicationsFor(name) {
+  const text = name.toLowerCase();
+  const list = [];
+  if (/deadlift|barbell row|back squat|front squat|good morning|hip hinge|bent-over/.test(text)) {
+    list.push('lower_back');
+  }
+  if (/squat|lunge|leg press|leg extension|step-up|pistol/.test(text)) list.push('knee');
+  if (/overhead press|shoulder press|upright row|lateral raise|front raise|arnold press/.test(text)) {
+    list.push('shoulder');
+  }
+  if (/wrist curl|wrist extension|farmer/.test(text)) list.push('wrist');
+  if (/neck|shrug/.test(text)) list.push('neck');
+  if (/hip thrust|glute bridge|hip abduction|hip adduction/.test(text)) list.push('hip');
+  if (/calf raise|jump rope|box jump/.test(text)) list.push('ankle');
+  return [...new Set(list)];
+}
+
 export async function seedExerciseLibrary() {
-  const operations = LIBRARY_EXERCISES.map((exercise) => ({
-    updateOne: {
-      filter: { owner: null, nameLower: exercise.name.toLowerCase() },
-      update: {
-        $setOnInsert: {
-          name: exercise.name,
-          nameLower: exercise.name.toLowerCase(),
-          targetMuscle: exercise.targetMuscle,
-          description: exercise.description,
-          sets: defaultSets(),
-          links: [],
-          owner: null,
-          isCustom: false
-        }
-      },
-      upsert: true
-    }
-  }));
+  const operations = LIBRARY_EXERCISES.map((exercise) => {
+    const equipment = equipmentFor(exercise.name, exercise.targetMuscle);
+    const contraindications = contraindicationsFor(exercise.name);
+    return {
+      updateOne: {
+        filter: { owner: null, nameLower: exercise.name.toLowerCase() },
+        update: {
+          $setOnInsert: {
+            name: exercise.name,
+            nameLower: exercise.name.toLowerCase(),
+            targetMuscle: exercise.targetMuscle,
+            description: exercise.description,
+            sets: defaultSets(),
+            links: [],
+            owner: null,
+            isCustom: false
+          },
+          $set: { equipment, contraindications }
+        },
+        upsert: true
+      }
+    };
+  });
 
   await Exercise.bulkWrite(operations);
   return Exercise.countDocuments({ owner: null, nameLower: { $exists: true } });

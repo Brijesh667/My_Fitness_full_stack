@@ -1,17 +1,21 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from './layouts/app-layout';
 import { AuthLayout } from './layouts/auth-layout';
 import { PublicLayout } from './layouts/public-layout';
-import { ProtectedRoute, PublicOnlyRoute, WorkoutEntryGuard } from './route-guards';
+import { ProtectedRoute, PublicOnlyRoute } from './route-guards';
 import { PageSkeleton } from '@/components/page-skeleton';
-import { Button } from '@/components/ui/button';
+import { NotFoundPage } from '@/components/ui/not-found-page';
 
 const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
 const AboutPage = lazy(() => import('@/features/about/AboutPage'));
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'));
 const SignupPage = lazy(() => import('@/features/auth/SignupPage'));
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
+const JourneySelectionPage = lazy(() => import('@/features/journey/JourneySelectionPage'));
+const JourneyStartPage = lazy(() => import('@/features/journey/JourneyStartPage'));
+const JourneyReviewPage = lazy(() => import('@/features/journey/JourneyReviewPage'));
+const JourneyGeneratingPage = lazy(() => import('@/features/journey/JourneyGeneratingPage'));
 const PlanPage = lazy(() => import('@/features/plan/PlanPage'));
 const DayViewPage = lazy(() => import('@/features/plan/DayViewPage'));
 const DayEditorPage = lazy(() => import('@/features/plan/DayEditorPage'));
@@ -30,21 +34,6 @@ function ScrollToTop() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
   return null;
-}
-
-function NotFoundPage() {
-  return (
-    <div className="flex min-h-[70dvh] flex-col items-center justify-center px-6 text-center">
-      <p className="text-sm font-medium text-primary">404</p>
-      <h1 className="mt-2 text-2xl font-semibold">This page does not exist</h1>
-      <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-        The link may be old, or the page may have moved.
-      </p>
-      <Link to="/dashboard" className="mt-6">
-        <Button>Go to dashboard</Button>
-      </Link>
-    </div>
-  );
 }
 
 export function AppRoutes() {
@@ -68,14 +57,16 @@ export function AppRoutes() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="journey" element={<JourneySelectionPage />} />
+              <Route path="journey/start" element={<JourneyStartPage />} />
+              <Route path="journey/review" element={<JourneyReviewPage />} />
+              <Route path="journey/generating" element={<JourneyGeneratingPage />} />
               <Route path="plan" element={<PlanPage />} />
               <Route path="plan/:day/view" element={<DayViewPage />} />
               <Route path="plan/:day" element={<DayEditorPage />} />
               <Route path="exercises" element={<LibraryPage />} />
-              <Route element={<WorkoutEntryGuard />}>
-                <Route path="workout" element={<WorkoutPage />} />
-                <Route path="workout/exercise/:planExerciseId" element={<ExerciseSessionPage />} />
-              </Route>
+              <Route path="workout" element={<WorkoutPage />} />
+              <Route path="workout/exercise/:planExerciseId" element={<ExerciseSessionPage />} />
               <Route path="progress" element={<ProgressPage />} />
               <Route path="diet" element={<DietPage />} />
               <Route path="diet/plan" element={<DietPlanPage />} />

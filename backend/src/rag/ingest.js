@@ -12,7 +12,17 @@ import { logger } from '../utils/logger.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DOCUMENTS_DIR = path.join(HERE, 'documents');
 
-const TOPICS = new Set(['fat_loss', 'muscle_gain', 'weight_gain', 'maintain', 'strength', 'general']);
+const TOPICS = new Set([
+  'fat_loss',
+  'muscle_gain',
+  'weight_gain',
+  'maintain',
+  'strength',
+  'general',
+  'energy_balance',
+  'protein',
+  'physical_activity'
+]);
 const DIET_TYPES = new Set(['veg', 'non_veg', 'vegan', 'any']);
 const EMBED_BATCH_SIZE = 100;
 
