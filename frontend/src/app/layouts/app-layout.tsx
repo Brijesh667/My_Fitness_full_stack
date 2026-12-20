@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useMe } from '@/features/auth/api';
+import { useJourneyState } from '@/features/journeys/api';
 import {
   MobileNav,
   MobileNavHeader,
@@ -16,6 +17,7 @@ import {
 import { assetUrl, cn, initials } from '@/lib/utils';
 
 const NAV_ITEMS: NavItem[] = [
+  { name: 'Journeys', link: '/journeys' },
   { name: 'Plan', link: '/plan' },
   { name: 'Library', link: '/exercises' },
   { name: 'Progress', link: '/progress' },
@@ -43,6 +45,11 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: journeyState } = useJourneyState();
+  const hasActiveJourney = Boolean(journeyState?.activeGuided || journeyState?.gymActive);
+  const navItems = NAV_ITEMS.map((item) =>
+    item.link === '/journeys' ? { ...item, dot: hasActiveJourney } : item
+  );
 
   const activeLink = location.pathname.startsWith('/workout')
     ? '/plan'
@@ -78,7 +85,7 @@ export function AppLayout() {
           <Logo to="/dashboard" className="relative z-20 shrink-0" />
 
           <NavItems
-            items={NAV_ITEMS}
+            items={navItems}
             activeLink={activeLink}
             className="[&>a]:px-3"
             onItemClick={(event, item) => {
@@ -109,7 +116,7 @@ export function AppLayout() {
             className="max-h-[calc(100dvh-5rem)] overflow-y-auto"
           >
             <nav aria-label="Mobile primary" className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active = activeLink === item.link;
                 return (
                   <button
@@ -124,7 +131,12 @@ export function AppLayout() {
                         : 'text-white/65 hover:bg-white/[0.05] hover:text-white'
                     )}
                   >
-                    {item.name}
+                    <span className="inline-flex items-center gap-2">
+                      {item.name}
+                      {item.dot ? (
+                        <span className="size-1.5 rounded-full bg-[#e11d2e]" aria-hidden="true" />
+                      ) : null}
+                    </span>
                     {active ? (
                       <span className="size-1.5 rounded-full bg-[#e11d2e]" aria-hidden="true" />
                     ) : null}

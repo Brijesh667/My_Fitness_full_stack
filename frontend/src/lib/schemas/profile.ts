@@ -30,7 +30,29 @@ export const profileFormSchema = z.object({
     (value) => (value === '' ? undefined : value),
     z.enum(['veg', 'non_veg', 'eggetarian', 'vegan']).optional()
   ),
-  allergiesText: z.string().trim().max(300, 'Keep allergies under 300 characters').optional()
+  allergiesText: z.string().trim().max(300, 'Keep allergies under 300 characters').optional(),
+  // Journey additions — saved to the local journey mock store in Phase 1
+  // (PATCH /profile is strict and stays unchanged until the Phase 2 backend schema update).
+  conditions: z.array(z.string()).max(20).optional(),
+  medicationsText: z
+    .string()
+    .trim()
+    .max(300, 'Keep medications under 300 characters')
+    .optional(),
+  pregnancy: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(['yes', 'no']).optional()
+  ),
+  waistCm: optionalNumber(40, 200, 'Enter a waist between 40 and 200 cm'),
+  availableFoods: z.array(z.string().trim().min(1).max(30)).max(30).optional(),
+  budget: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(['low', 'medium', 'high']).optional()
+  ),
+  cookingTime: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(['under_15', '15_30', 'over_30']).optional()
+  )
 });
 
 export type ProfileFormValues = z.infer<typeof profileFormSchema>;

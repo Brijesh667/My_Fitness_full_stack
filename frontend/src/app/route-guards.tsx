@@ -22,8 +22,13 @@ export function ProtectedRoute() {
 
 export function PublicOnlyRoute() {
   const { data: user, isLoading } = useMe();
+  const location = useLocation();
   if (isLoading) return null;
-  if (user) return <Navigate to="/plan" replace />;
+  if (user) {
+    const next = new URLSearchParams(location.search).get('next');
+    const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/plan';
+    return <Navigate to={safeNext} replace />;
+  }
   return <Outlet />;
 }
 

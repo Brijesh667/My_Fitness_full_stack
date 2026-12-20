@@ -3,9 +3,12 @@ import { ArrowRight, CalendarDays, Dumbbell, Sparkles } from 'lucide-react';
 import { MarketingFooter } from '@/components/marketing/marketing-footer';
 import { MarketingNavbar } from '@/components/marketing/marketing-navbar';
 import { useMe } from '@/features/auth/api';
+import { JOURNEY_META } from '@/features/journeys/config';
+import { useJourneyState } from '@/features/journeys/api';
 import { CtaSection } from './CtaSection';
 import { FeatureSection } from './FeatureSection';
 import { HowItWorksSection } from './HowItWorksSection';
+import { JourneySection } from './JourneySection';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { cn } from '@/lib/utils';
 
@@ -20,9 +23,15 @@ const HIGHLIGHTS = [
 export default function LandingPage() {
   const navigate = useNavigate();
   const { data: user } = useMe();
+  const { data: journeyState } = useJourneyState();
   usePageTitle('FitZone — Stronger Than Yesterday');
-  const primaryTarget = user ? '/dashboard' : '/signup';
-  const primaryLabel = user ? 'Go to Dashboard' : 'Start Now';
+  const activeJourney = journeyState?.activeGuided ?? (journeyState?.gymActive ? 'gym' : null);
+  const primaryTarget = user
+    ? activeJourney
+      ? JOURNEY_META[activeJourney].dashboardPath
+      : '/journeys'
+    : '/signup?next=/journeys';
+  const primaryLabel = user && activeJourney ? 'Go to Dashboard' : 'Start your journey';
 
   return (
     <div className="marketing-theme min-h-[100dvh] bg-[#060607] font-sans text-[#f7f2e8]">
@@ -108,6 +117,7 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <JourneySection />
         <FeatureSection />
         <HowItWorksSection />
         <CtaSection />

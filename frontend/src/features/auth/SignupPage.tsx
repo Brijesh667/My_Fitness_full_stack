@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -16,8 +16,12 @@ const inputClassName =
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const signup = useSignup();
   const [formError, setFormError] = useState<string | null>(null);
+  const nextParam = searchParams.get('next');
+  const safeNext =
+    nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/plan';
   const {
     register,
     handleSubmit,
@@ -32,8 +36,12 @@ export default function SignupPage() {
     setFormError(null);
     signup.mutate(values, {
       onSuccess: () => {
-        toast.success('Account created. Set your weekly plan next.');
-        navigate('/plan', { replace: true });
+        toast.success(
+          safeNext === '/journeys'
+            ? 'Account created. Choose your journey next.'
+            : 'Account created. Set your weekly plan next.'
+        );
+        navigate(safeNext, { replace: true });
       },
       onError: (error) => {
         const apiError = applyFieldErrors(error, setError);

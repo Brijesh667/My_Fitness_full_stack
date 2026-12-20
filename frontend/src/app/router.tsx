@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from './layouts/app-layout';
 import { AuthLayout } from './layouts/auth-layout';
 import { PublicLayout } from './layouts/public-layout';
@@ -23,6 +23,21 @@ const DietPage = lazy(() => import('@/features/diet/DietPage'));
 const DietPlanPage = lazy(() => import('@/features/diet/DietPlanPage'));
 const DietAssistantPage = lazy(() => import('@/features/diet/DietAssistantPage'));
 const ProfilePage = lazy(() => import('@/features/profile/ProfilePage'));
+const JourneyHubPage = lazy(() => import('@/features/journeys/pages/JourneyHubPage'));
+const JourneyOnboardingPage = lazy(() => import('@/features/journeys/pages/JourneyOnboardingPage'));
+const WeightLossDashboardPage = lazy(
+  () => import('@/features/journeys/pages/WeightLossDashboardPage')
+);
+const WeightGainDashboardPage = lazy(
+  () => import('@/features/journeys/pages/WeightGainDashboardPage')
+);
+const HomeWorkoutDashboardPage = lazy(
+  () => import('@/features/journeys/pages/HomeWorkoutDashboardPage')
+);
+const DailyMealLogPage = lazy(() => import('@/features/journeys/pages/DailyMealLogPage'));
+const EveningCheckinPage = lazy(() => import('@/features/journeys/pages/EveningCheckinPage'));
+const WeeklyReviewPage = lazy(() => import('@/features/journeys/pages/WeeklyReviewPage'));
+const JourneyProgressPage = lazy(() => import('@/features/journeys/pages/JourneyProgressPage'));
 
 function ScrollToTop() {
   const location = useLocation();
@@ -66,8 +81,18 @@ export function AppRoutes() {
           </Route>
 
           <Route element={<ProtectedRoute />}>
+            <Route path="journeys/onboarding/:type" element={<JourneyOnboardingPage />} />
             <Route element={<AppLayout />}>
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="journeys" element={<JourneyHubPage />} />
+              <Route path="journeys/weight-loss" element={<WeightLossDashboardPage />} />
+              <Route path="journeys/weight-gain" element={<WeightGainDashboardPage />} />
+              <Route path="journeys/gym" element={<Navigate to="/dashboard" replace />} />
+              <Route path="journeys/home" element={<HomeWorkoutDashboardPage />} />
+              <Route path="journeys/:type/log" element={<DailyMealLogPage />} />
+              <Route path="journeys/:type/checkin" element={<EveningCheckinPage />} />
+              <Route path="journeys/:type/review" element={<WeeklyReviewPage />} />
+              <Route path="journeys/:type/progress" element={<JourneyProgressPage />} />
               <Route path="plan" element={<PlanPage />} />
               <Route path="plan/:day/view" element={<DayViewPage />} />
               <Route path="plan/:day" element={<DayEditorPage />} />

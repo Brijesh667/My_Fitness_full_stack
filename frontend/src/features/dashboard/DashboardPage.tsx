@@ -17,6 +17,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/error-state';
 import { useMe } from '@/features/auth/api';
+import { useJourneyState } from '@/features/journeys/api';
+import { SafetyBanner } from '@/features/journeys/components/safety-screens';
 import { usePlan } from '@/features/plan/api';
 import { useStartSession, useToday } from '@/features/workout/api';
 import { grantWorkoutAccess } from '@/features/workout/access';
@@ -36,6 +38,12 @@ export default function DashboardPage() {
   const date = todayKey();
   const todayQuery = useToday(date);
   const startSession = useStartSession(date);
+  const { data: journeyState } = useJourneyState();
+
+  const gymActive = Boolean(journeyState?.gymActive);
+  const gymRecord = journeyState?.records.gym;
+  const activeGuided = journeyState?.activeGuided ?? null;
+  const activeGuidedTriage = activeGuided ? journeyState?.records[activeGuided]?.triage : undefined;
 
   const plan = planQuery.data;
   const isNewUser = plan ? plan.days.every((day) => day.muscles.length === 0) : false;
@@ -69,6 +77,11 @@ export default function DashboardPage() {
     return (
       <div className="container-page flex min-h-[70dvh] items-center py-10">
         <div className="mx-auto w-full max-w-xl animate-fade-up">
+          {gymActive ? (
+            <div className="mb-5 rounded-2xl border border-[#e11d2e]/30 bg-[#e11d2e]/10 px-4 py-3 text-sm text-[#ff8a94]">
+              Gym journey started — ab apna week set karo.
+            </div>
+          ) : null}
           <p className="text-sm text-muted-foreground">Welcome, {user?.name?.split(' ')[0] ?? 'there'}.</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
             Let’s build your week first.
@@ -119,6 +132,14 @@ export default function DashboardPage() {
           <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">
             Today · {muscles.length ? muscles.map((group) => MUSCLE_LABELS[group.muscle]).join(' · ') : 'Rest'}
           </h1>
+          {gymActive && gymRecord ? (
+            <Badge
+              variant="outline"
+              className="mt-2 border-[#e11d2e]/30 bg-[#e11d2e]/10 text-[#e11d2e]"
+            >
+              Gym · {gymRecord.plan.splitLabel ?? 'Training plan'}
+            </Badge>
+          ) : null}
         </div>
         <Link to="/plan">
           <Button variant="outline" size="sm">
@@ -126,6 +147,15 @@ export default function DashboardPage() {
           </Button>
         </Link>
       </header>
+
+      {activeGuidedTriage && activeGuidedTriage.level !== 'green' ? (
+        <div className="mt-4">
+          <SafetyBanner
+            triage={activeGuidedTriage}
+            onManageProfile={() => navigate('/profile')}
+          />
+        </div>
+      ) : null}
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
         <Card className="relative overflow-hidden border-primary/20 p-5 sm:p-6">

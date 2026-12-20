@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 export interface NavItem {
   name: string;
   link: string;
+  dot?: boolean;
 }
 
 interface NavbarProps {
@@ -135,7 +136,12 @@ export const NavItems = ({ items, activeLink, className, onItemClick }: NavItems
                 className="absolute inset-x-4 -bottom-0.5 h-px bg-[#e11d2e]"
               />
             ) : null}
-            <span className="relative z-20">{item.name}</span>
+            <span className="relative z-20 inline-flex items-center gap-1.5">
+              {item.name}
+              {item.dot ? (
+                <span className="size-1.5 rounded-full bg-[#e11d2e]" aria-hidden="true" />
+              ) : null}
+            </span>
           </a>
         );
       })}
